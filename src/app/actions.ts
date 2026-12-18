@@ -6,14 +6,25 @@ import { z } from "zod";
 
 import { ActivityCategory } from "@/generated/prisma/enums";
 import { addDays, daysBetweenInclusive, parseDateInput } from "@/lib/dates";
+import { geocodeDestination } from "@/lib/geo/geocode";
+import { optimizeStopOrder } from "@/lib/geo/routing";
+import type { TravelMode } from "@/lib/geo/types";
 import { prisma } from "@/lib/prisma";
 
 const MAX_TRIP_DAYS = 60;
+
+function revalidateTrip(tripId: string) {
+  revalidatePath(`/trips/${tripId}`);
+  revalidatePath("/trips/[id]/days/[dayNumber]", "page");
+}
 
 export type FormState = {
   error?: string;
   fieldErrors?: Record<string, string[] | undefined>;
   values?: Record<string, string>;
+  /** Set on success so forms can reset controlled fields. */
+  savedAt?: number;
+  message?: string;
 };
 
 function formValues(formData: FormData): Record<string, string> {
@@ -62,11 +73,16 @@ export async function createTrip(
     return { values, fieldErrors: { endDate: [`Trips can be up to ${MAX_TRIP_DAYS} days.`] } };
   }
 
+  // Best effort: a trip still saves when geocoding is down.
+  const center = await geocodeDestination(destination);
+
   const trip = await prisma.trip.create({
     data: {
       title,
       destination,
       notes,
+      latitude: center?.lat ?? null,
+      longitude: center?.lng ?? null,
       startDate,
       endDate,
       days: {
@@ -88,6 +104,14 @@ export async function deleteTrip(tripId: string) {
   redirect("/");
 }
 
+function coordinate(max: number) {
+  return z
+    .string()
+    .optional()
+    .transform((v) => (v == null || v.trim() === "" ? null : Number(v)))
+    .refine((v) => v === null || (Number.isFinite(v) && Math.abs(v) <= max), "Invalid coordinate.");
+}
+
 const activitySchema = z.object({
   dayId: z.string().min(1),
   title: z.string().trim().min(1, "Add a title.").max(200),
@@ -99,6 +123,8 @@ const activitySchema = z.object({
   location: optionalText,
   notes: optionalText,
   category: z.enum(ActivityCategory).default("OTHER"),
+  latitude: coordinate(90),
+  longitude: coordinate(180),
 });
 
 export async function addActivity(
@@ -113,6 +139,9 @@ export async function addActivity(
   }
 
   const { dayId, ...data } = parsed.data;
+  if ((data.latitude === null) !== (data.longitude === null)) {
+    data.latitude = data.longitude = null;
+  }
   const day = await prisma.day.findFirst({ where: { id: dayId, tripId } });
   if (!day) return { values, error: "That day no longer exists. Reload the page." };
 
@@ -126,15 +155,15 @@ export async function addActivity(
     data: { ...data, dayId, position: (last?.position ?? -1) + 1 },
   });
 
-  revalidatePath(`/trips/${tripId}`);
-  return {};
+  revalidateTrip(tripId);
+  return { savedAt: Date.now() };
 }
 
 export async function deleteActivity(tripId: string, activityId: string) {
   await prisma.activity.deleteMany({
     where: { id: activityId, day: { tripId } },
   });
-  revalidatePath(`/trips/${tripId}`);
+  revalidateTrip(tripId);
 }
 
 export async function renameDay(tripId: string, dayId: string, formData: FormData) {
@@ -143,5 +172,66 @@ export async function renameDay(tripId: string, dayId: string, formData: FormDat
     where: { id: dayId, tripId },
     data: { title: title === "" ? null : title },
   });
-  revalidatePath(`/trips/${tripId}`);
+  revalidateTrip(tripId);
+}
+
+/** Adds a suggested place (from OpenTripMap/Overpass) to the chosen day. */
+export async function addSuggestion(
+  tripId: string,
+  _prev: FormState,
+  formData: FormData
+): Promise<FormState> {
+  const result = await addActivity(tripId, _prev, formData);
+  if (!result.savedAt) return result;
+  const dayId = String(formData.get("dayId") ?? "");
+  const day = await prisma.day.findFirst({ where: { id: dayId, tripId }, select: { dayNumber: true } });
+  return { ...result, message: day ? `Added to day ${day.dayNumber}` : "Added" };
+}
+
+/**
+ * Reorders a day's mapped stops into the shortest route, keeping the first
+ * stop first. Uses OpenRouteService optimization, OSRM trip as the fallback.
+ */
+export async function optimizeDay(
+  tripId: string,
+  dayId: string,
+  mode: TravelMode
+): Promise<FormState> {
+  const day = await prisma.day.findFirst({
+    where: { id: dayId, tripId },
+    include: { activities: { orderBy: [{ time: "asc" }, { position: "asc" }] } },
+  });
+  if (!day) return { error: "That day no longer exists. Reload the page." };
+
+  const mapped = day.activities.filter((a) => a.latitude != null && a.longitude != null);
+  if (mapped.length < 3) return { error: "Add at least three stops with a map pin to reorder them." };
+
+  let order: number[];
+  try {
+    order = await optimizeStopOrder(
+      mapped.map((a) => ({ lat: a.latitude!, lng: a.longitude! })),
+      mode
+    );
+  } catch (err) {
+    console.warn("[optimizeDay]", (err as Error).message);
+    return { error: "Route services are busy right now. Try again in a minute." };
+  }
+
+  // Mapped stops take the optimized order; unmapped ones keep their place at the end.
+  const unmapped = day.activities.filter((a) => a.latitude == null || a.longitude == null);
+  const ordered = [...order.map((i) => mapped[i]), ...unmapped];
+  await prisma.$transaction(
+    ordered.map((a, position) =>
+      prisma.activity.update({ where: { id: a.id }, data: { position } })
+    )
+  );
+
+  revalidateTrip(tripId);
+  const timed = day.activities.some((a) => a.time);
+  return {
+    savedAt: Date.now(),
+    message: timed
+      ? "Stops reordered. Stops with a set time still sort by time."
+      : "Stops reordered for the shortest route.",
+  };
 }

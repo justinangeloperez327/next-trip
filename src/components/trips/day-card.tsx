@@ -1,4 +1,5 @@
-import { Clock, MapPin, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Clock, MapPin, Route, Trash2 } from "lucide-react";
 
 import { deleteActivity } from "@/app/actions";
 import type { Activity, Day } from "@/generated/prisma/client";
@@ -19,13 +20,30 @@ import { DayTitleForm } from "./day-title-form";
 
 type DayWithActivities = Day & { activities: Activity[] };
 
-export function DayCard({ tripId, day }: { tripId: string; day: DayWithActivities }) {
+export function DayCard({
+  tripId,
+  day,
+  near,
+}: {
+  tripId: string;
+  day: DayWithActivities;
+  near?: { lat: number; lng: number } | null;
+}) {
+  const pinned = day.activities.filter((a) => a.latitude != null).length;
   return (
     <Card>
       <CardHeader>
-        <CardDescription>
-          Day {day.dayNumber} · {formatDay(day.date)}
-        </CardDescription>
+        <div className="flex items-center justify-between gap-2">
+          <CardDescription>
+            Day {day.dayNumber} · {formatDay(day.date)}
+          </CardDescription>
+          <Button asChild variant="ghost" size="sm" className="-my-1.5">
+            <Link href={`/trips/${tripId}/days/${day.dayNumber}`}>
+              <Route aria-hidden />
+              {pinned >= 2 ? "Map and route" : "Open day map"}
+            </Link>
+          </Button>
+        </div>
         <CardTitle className="text-lg">
           <DayTitleForm tripId={tripId} dayId={day.id} title={day.title} />
         </CardTitle>
@@ -55,7 +73,10 @@ export function DayCard({ tripId, day }: { tripId: string; day: DayWithActivitie
                   </div>
                   {activity.location && (
                     <p className="text-muted-foreground flex items-center gap-1 text-sm">
-                      <MapPin className="size-3.5 shrink-0" aria-hidden />
+                      <MapPin
+                        className={`size-3.5 shrink-0 ${activity.latitude != null ? "text-emerald-600" : ""}`}
+                        aria-hidden
+                      />
                       {activity.location}
                     </p>
                   )}
@@ -79,7 +100,7 @@ export function DayCard({ tripId, day }: { tripId: string; day: DayWithActivitie
           </ul>
         )}
         <Separator />
-        <AddActivityForm tripId={tripId} dayId={day.id} />
+        <AddActivityForm tripId={tripId} dayId={day.id} near={near} />
       </CardContent>
     </Card>
   );

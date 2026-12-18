@@ -5,9 +5,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 
 import { deleteTrip } from "@/app/actions";
+import { TripMap } from "@/components/map/trip-map";
 import { DayCard } from "@/components/trips/day-card";
+import { DestinationGuide } from "@/components/trips/destination-guide";
+import { Suggestions } from "@/components/trips/suggestions";
 import { Button } from "@/components/ui/button";
-import { daysBetweenInclusive, formatRange } from "@/lib/dates";
+import { daysBetweenInclusive, formatDay, formatRange } from "@/lib/dates";
+import { geocodeDestination } from "@/lib/geo/geocode";
 import { prisma } from "@/lib/prisma";
 
 export async function generateMetadata({
@@ -52,6 +56,25 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
 
   const totalDays = daysBetweenInclusive(trip.startDate, trip.endDate);
   const removeTrip = deleteTrip.bind(null, trip.id);
+  const center =
+    trip.latitude != null && trip.longitude != null
+      ? { lat: trip.latitude, lng: trip.longitude }
+      : await geocodeDestination(trip.destination);
+
+  const markers = trip.days.flatMap((day) =>
+    day.activities
+      .filter((a) => a.latitude != null && a.longitude != null)
+      .map((a) => ({
+        lat: a.latitude!,
+        lng: a.longitude!,
+        label: `Day ${day.dayNumber}: ${a.title}`,
+        number: day.dayNumber,
+      }))
+  );
+  const dayOptions = trip.days.map((d) => ({
+    id: d.id,
+    label: `Day ${d.dayNumber} · ${formatDay(d.date)}`,
+  }));
 
   return (
     <div className="space-y-8">
@@ -79,13 +102,44 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
         </form>
       </div>
 
+      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+        <TripMap
+          center={center}
+          markers={markers}
+          ariaLabel={`Map of ${trip.destination}`}
+        />
+        <Suspense fallback={<div className="bg-muted h-72 animate-pulse rounded-xl" />}>
+          <DestinationGuide destination={trip.destination} />
+        </Suspense>
+      </div>
+
       <ol className="space-y-6">
         {trip.days.map((day) => (
           <li key={day.id}>
-            <DayCard tripId={trip.id} day={day} />
+            <DayCard tripId={trip.id} day={day} near={center} />
           </li>
         ))}
       </ol>
+
+      <section className="space-y-4" aria-labelledby="suggestions-heading">
+        <div>
+          <h2 id="suggestions-heading" className="text-xl font-semibold tracking-tight">
+            Places to visit
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Popular spots near {trip.destination}. Add one to a day and it shows up on that
+            day&apos;s map.
+          </p>
+        </div>
+        <Suspense fallback={<SuggestionsSkeleton />}>
+          <Suggestions
+            tripId={trip.id}
+            center={center}
+            destination={trip.destination}
+            days={dayOptions}
+          />
+        </Suspense>
+      </section>
     </div>
   );
 }
@@ -96,6 +150,16 @@ function ItinerarySkeleton() {
       <div className="bg-muted h-16 w-2/3 animate-pulse rounded-lg" />
       {[0, 1, 2].map((i) => (
         <div key={i} className="bg-muted h-40 animate-pulse rounded-xl" />
+      ))}
+    </div>
+  );
+}
+
+function SuggestionsSkeleton() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      {[0, 1, 2, 3].map((i) => (
+        <div key={i} className="bg-muted h-56 animate-pulse rounded-xl" />
       ))}
     </div>
   );

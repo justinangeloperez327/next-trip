@@ -17,6 +17,9 @@ model Trip {
   startDate   DateTime @db.Date
   endDate     DateTime @db.Date
   notes       String?
+  // Destination centre, geocoded with Nominatim/Photon when the trip is created.
+  latitude    Float?
+  longitude   Float?
   days        Day[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -55,6 +58,9 @@ model Activity {
   notes     String?
   category  ActivityCategory @default(OTHER)
   position  Int              @default(0)
+  // Map pin, set when the place was picked from search or a suggestion.
+  latitude  Float?
+  longitude Float?
   createdAt DateTime         @default(now())
 
   @@index([dayId, position])

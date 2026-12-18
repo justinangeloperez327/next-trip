@@ -9,8 +9,17 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CATEGORIES } from "@/lib/categories";
 import { FieldError } from "./field-error";
+import { PlaceSearchInput } from "./place-search-input";
 
-export function AddActivityForm({ tripId, dayId }: { tripId: string; dayId: string }) {
+export function AddActivityForm({
+  tripId,
+  dayId,
+  near,
+}: {
+  tripId: string;
+  dayId: string;
+  near?: { lat: number; lng: number } | null;
+}) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState<FormState, FormData>(
     addActivity.bind(null, tripId),
@@ -62,7 +71,14 @@ export function AddActivityForm({ tripId, dayId }: { tripId: string; dayId: stri
       <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
         <div className="space-y-2">
           <Label htmlFor={id("location")}>Location (optional)</Label>
-          <Input id={id("location")} name="location" defaultValue={v.location} />
+          <PlaceSearchInput
+            key={state.savedAt ?? 0}
+            id={id("location")}
+            near={near}
+            defaultValue={v.location}
+            defaultLat={v.latitude}
+            defaultLng={v.longitude}
+          />
         </div>
         <div className="space-y-2">
           <Label htmlFor={id("category")}>Category</Label>
