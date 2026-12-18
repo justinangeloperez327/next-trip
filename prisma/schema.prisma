@@ -1,0 +1,61 @@
+// Prisma schema for Next Trip.
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Trip {
+  id          String   @id @default(cuid())
+  title       String
+  destination String
+  startDate   DateTime @db.Date
+  endDate     DateTime @db.Date
+  notes       String?
+  days        Day[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([startDate])
+}
+
+model Day {
+  id         String     @id @default(cuid())
+  tripId     String
+  trip       Trip       @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  dayNumber  Int
+  date       DateTime   @db.Date
+  title      String?
+  activities Activity[]
+
+  @@unique([tripId, dayNumber])
+}
+
+enum ActivityCategory {
+  SIGHTSEEING
+  FOOD
+  TRANSPORT
+  LODGING
+  ACTIVITY
+  OTHER
+}
+
+model Activity {
+  id        String           @id @default(cuid())
+  dayId     String
+  day       Day              @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  time      String? // "09:30", kept as text so it stays in local trip time
+  title     String
+  location  String?
+  notes     String?
+  category  ActivityCategory @default(OTHER)
+  position  Int              @default(0)
+  createdAt DateTime         @default(now())
+
+  @@index([dayId, position])
+}
