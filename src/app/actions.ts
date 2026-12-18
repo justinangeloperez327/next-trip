@@ -159,11 +159,53 @@ export async function addActivity(
   return { savedAt: Date.now() };
 }
 
-export async function deleteActivity(tripId: string, activityId: string) {
-  await prisma.activity.deleteMany({
+/** Removes an activity and returns its id so the page can offer an undo. */
+export async function deleteActivity(tripId: string, activityId: string): Promise<string | null> {
+  const activity = await prisma.activity.findFirst({
     where: { id: activityId, day: { tripId } },
+    select: { id: true },
+  });
+  if (!activity) return null;
+  await prisma.activity.delete({ where: { id: activity.id } });
+  revalidateTrip(tripId);
+  return activity.id;
+}
+
+/** Puts back an activity removed a moment ago, with its original id and order. */
+export async function restoreActivity(
+  tripId: string,
+  activity: {
+    id: string;
+    dayId: string;
+    time: string | null;
+    title: string;
+    location: string | null;
+    notes: string | null;
+    category: ActivityCategory;
+    position: number;
+    latitude: number | null;
+    longitude: number | null;
+  }
+): Promise<FormState> {
+  const day = await prisma.day.findFirst({ where: { id: activity.dayId, tripId }, select: { id: true } });
+  if (!day) return { error: "That day no longer exists. Reload the page." };
+  const parsed = activitySchema.safeParse({
+    ...activity,
+    time: activity.time ?? "",
+    location: activity.location ?? "",
+    notes: activity.notes ?? "",
+    latitude: activity.latitude?.toString(),
+    longitude: activity.longitude?.toString(),
+  });
+  if (!parsed.success) return { error: "Couldn't put that activity back." };
+  const { dayId, ...data } = parsed.data;
+  await prisma.activity.upsert({
+    where: { id: activity.id },
+    update: {},
+    create: { ...data, id: activity.id, dayId, position: activity.position },
   });
   revalidateTrip(tripId);
+  return { savedAt: Date.now() };
 }
 
 export async function renameDay(tripId: string, dayId: string, formData: FormData) {

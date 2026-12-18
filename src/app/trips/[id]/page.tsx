@@ -4,9 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
 
-import { deleteTrip } from "@/app/actions";
 import { TripMap } from "@/components/map/trip-map";
 import { DayCard } from "@/components/trips/day-card";
+import { DayStrip } from "@/components/trips/day-strip";
+import { DeleteTripButton } from "@/components/trips/delete-trip-button";
 import { DestinationGuide } from "@/components/trips/destination-guide";
 import { Suggestions } from "@/components/trips/suggestions";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,6 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
   if (!trip) notFound();
 
   const totalDays = daysBetweenInclusive(trip.startDate, trip.endDate);
-  const removeTrip = deleteTrip.bind(null, trip.id);
   const center =
     trip.latitude != null && trip.longitude != null
       ? { lat: trip.latitude, lng: trip.longitude }
@@ -95,11 +95,12 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
             <p className="max-w-prose text-sm whitespace-pre-line">{trip.notes}</p>
           )}
         </div>
-        <form action={removeTrip}>
-          <Button type="submit" variant="outline" size="sm">
-            Delete trip
-          </Button>
-        </form>
+        <DeleteTripButton
+          tripId={trip.id}
+          tripTitle={trip.title}
+          dayCount={trip.days.length}
+          activityCount={trip.days.reduce((n, d) => n + d.activities.length, 0)}
+        />
       </div>
 
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
@@ -113,15 +114,25 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
         </Suspense>
       </div>
 
-      <ol className="space-y-6">
+      <DayStrip
+        placesAnchor="places"
+        items={trip.days.map((d) => ({
+          anchor: `day-${d.dayNumber}`,
+          label: `Day ${d.dayNumber}`,
+          title: d.title,
+          count: d.activities.length,
+        }))}
+      />
+
+      <ol className="-mt-4 space-y-6">
         {trip.days.map((day) => (
-          <li key={day.id}>
+          <li key={day.id} id={`day-${day.dayNumber}`} className="scroll-mt-24">
             <DayCard tripId={trip.id} day={day} near={center} />
           </li>
         ))}
       </ol>
 
-      <section className="space-y-4" aria-labelledby="suggestions-heading">
+      <section id="places" className="scroll-mt-24 space-y-4" aria-labelledby="suggestions-heading">
         <div>
           <h2 id="suggestions-heading" className="text-xl font-semibold tracking-tight">
             Places to visit
