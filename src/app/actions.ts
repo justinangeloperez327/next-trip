@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { ActivityCategory } from "@/generated/prisma/enums";
+import { defaultMinutes } from "@/lib/categories";
 import { addDays, daysBetweenInclusive, parseDateInput } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { optimizeStopOrder } from "@/lib/geo/routing";
@@ -125,7 +126,21 @@ const activitySchema = z.object({
   category: z.enum(ActivityCategory).default("OTHER"),
   latitude: coordinate(90),
   longitude: coordinate(180),
+  durationMinutes: durationField(),
 });
+
+const MAX_MINUTES = 24 * 60;
+
+function durationField() {
+  return z
+    .string()
+    .optional()
+    .transform((v) => (v == null || v.trim() === "" ? null : Number(v)))
+    .refine(
+      (v) => v === null || (Number.isInteger(v) && v > 0 && v <= MAX_MINUTES),
+      "Pick how long this takes."
+    );
+}
 
 export async function addActivity(
   tripId: string,
@@ -152,7 +167,12 @@ export async function addActivity(
   });
 
   await prisma.activity.create({
-    data: { ...data, dayId, position: (last?.position ?? -1) + 1 },
+    data: {
+      ...data,
+      durationMinutes: data.durationMinutes ?? defaultMinutes(data.category),
+      dayId,
+      position: (last?.position ?? -1) + 1,
+    },
   });
 
   revalidateTrip(tripId);
@@ -185,6 +205,7 @@ export async function restoreActivity(
     position: number;
     latitude: number | null;
     longitude: number | null;
+    durationMinutes: number | null;
   }
 ): Promise<FormState> {
   const day = await prisma.day.findFirst({ where: { id: activity.dayId, tripId }, select: { id: true } });
@@ -196,6 +217,7 @@ export async function restoreActivity(
     notes: activity.notes ?? "",
     latitude: activity.latitude?.toString(),
     longitude: activity.longitude?.toString(),
+    durationMinutes: activity.durationMinutes?.toString(),
   });
   if (!parsed.success) return { error: "Couldn't put that activity back." };
   const { dayId, ...data } = parsed.data;
@@ -206,6 +228,24 @@ export async function restoreActivity(
   });
   revalidateTrip(tripId);
   return { savedAt: Date.now() };
+}
+
+/** Changes how long a stop takes. Returns an error message, or null when saved. */
+export async function setActivityDuration(
+  tripId: string,
+  activityId: string,
+  minutes: number
+): Promise<string | null> {
+  if (!Number.isInteger(minutes) || minutes <= 0 || minutes > MAX_MINUTES) {
+    return "Pick how long this takes.";
+  }
+  const { count } = await prisma.activity.updateMany({
+    where: { id: activityId, day: { tripId } },
+    data: { durationMinutes: minutes },
+  });
+  if (count === 0) return "That stop no longer exists. Reload the page.";
+  revalidateTrip(tripId);
+  return null;
 }
 
 export async function renameDay(tripId: string, dayId: string, formData: FormData) {

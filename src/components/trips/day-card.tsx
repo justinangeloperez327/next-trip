@@ -16,6 +16,7 @@ import { formatDay } from "@/lib/dates";
 import { ActivityList } from "./activity-list";
 import { AddActivityForm } from "./add-activity-form";
 import { DayTitleForm } from "./day-title-form";
+import { TimeBreakdown } from "./time-breakdown";
 
 type DayWithActivities = Day & { activities: Activity[] };
 
@@ -52,6 +53,7 @@ export function DayCard({
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
+        <TimeBreakdown activities={day.activities} />
         <ActivityList tripId={tripId} activities={day.activities} />
         <Separator />
         <AddActivityForm tripId={tripId} dayId={day.id} near={near} />

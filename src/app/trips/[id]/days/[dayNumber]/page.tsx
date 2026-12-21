@@ -7,9 +7,11 @@ import { ArrowLeft, Car, ChevronLeft, ChevronRight, Footprints } from "lucide-re
 import { TripMap } from "@/components/map/trip-map";
 import { AddActivityForm } from "@/components/trips/add-activity-form";
 import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
+import { StopIcon } from "@/components/trips/stop-icon";
+import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { categoryLabel } from "@/lib/categories";
+import { categoryLabel, endTime, formatMinutes } from "@/lib/categories";
 import { dayColor } from "@/lib/day-colors";
 import { formatDay } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
@@ -107,6 +109,12 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
         </h1>
       </div>
 
+      <TimeBreakdown
+        activities={day.activities}
+        heading="Time planned for the day"
+        className="bg-card rounded-xl border p-4"
+      />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1 rounded-lg border p-1" role="group" aria-label="Travel mode">
           <Button asChild size="sm" variant={mode === "walk" ? "secondary" : "ghost"}>
@@ -171,21 +179,38 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
               const n = stopNumber.get(a.id);
               return (
                 <li key={a.id} className="bg-card flex items-start gap-3 rounded-lg border p-3">
-                  <span
-                    className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${n ? "text-white" : "bg-muted text-muted-foreground"}`}
-                    style={n ? { backgroundColor: color } : undefined}
-                    aria-label={n ? `Stop ${n}` : "Not on the map"}
-                  >
-                    {n ?? "–"}
-                  </span>
-                  <div className="min-w-0 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {a.time && <span className="text-ink text-sm font-semibold tabular-nums">{a.time}</span>}
+                  <div className="relative">
+                    <StopIcon activity={a} />
+                    <span
+                      className={`ring-card absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-[10px] font-bold ring-2 ${n ? "text-white" : "bg-muted text-muted-foreground"}`}
+                      style={n ? { backgroundColor: color } : undefined}
+                      aria-label={n ? `Stop ${n}` : "Not on the map"}
+                    >
+                      {n ?? "–"}
+                    </span>
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {a.time && (
+                        <span className="text-ink text-sm font-semibold whitespace-nowrap tabular-nums">
+                          {a.time}
+                          {endTime(a.time, a.durationMinutes) && (
+                            <span className="text-muted-foreground font-normal">
+                              –{endTime(a.time, a.durationMinutes)}
+                            </span>
+                          )}
+                        </span>
+                      )}
                       <span className="font-medium">{a.title}</span>
                       <Badge variant="secondary">{categoryLabel(a.category)}</Badge>
                     </div>
                     {a.location && <p className="text-muted-foreground text-sm">{a.location}</p>}
                   </div>
+                  {a.durationMinutes && (
+                    <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
+                      {formatMinutes(a.durationMinutes)}
+                    </span>
+                  )}
                 </li>
               );
             })}

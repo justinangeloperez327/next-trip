@@ -58,6 +58,8 @@ model Activity {
   notes     String?
   category  ActivityCategory @default(OTHER)
   position  Int              @default(0)
+  // Rough time the stop takes, in minutes. Feeds the day's time breakdown.
+  durationMinutes Int?
   // Map pin, set when the place was picked from search or a suggestion.
   latitude  Float?
   longitude Float?

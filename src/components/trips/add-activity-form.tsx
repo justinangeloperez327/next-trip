@@ -7,7 +7,8 @@ import { addActivity, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CATEGORIES } from "@/lib/categories";
+import type { ActivityCategory } from "@/generated/prisma/enums";
+import { CATEGORIES, DURATION_OPTIONS, defaultMinutes, formatMinutes } from "@/lib/categories";
 import { FieldError } from "./field-error";
 import { PlaceSearchInput } from "./place-search-input";
 
@@ -28,6 +29,22 @@ export function AddActivityForm({
   const titleRef = useRef<HTMLInputElement>(null);
   const errors = state.fieldErrors ?? {};
   const v = state.values ?? {};
+  const [category, setCategory] = useState<ActivityCategory>(
+    (v.category as ActivityCategory | undefined) ?? "SIGHTSEEING"
+  );
+  // Follows the category's usual time until the person picks one.
+  const [duration, setDuration] = useState<string | null>(v.durationMinutes ?? null);
+  const shownDuration = duration ?? String(defaultMinutes(category));
+  const durationChoices = DURATION_OPTIONS.includes(Number(shownDuration))
+    ? DURATION_OPTIONS
+    : [...DURATION_OPTIONS, Number(shownDuration)].sort((a, b) => a - b);
+
+  // After a save, go back to following the category.
+  const [seenSave, setSeenSave] = useState(state.savedAt);
+  if (state.savedAt !== seenSave) {
+    setSeenSave(state.savedAt);
+    setDuration(null);
+  }
 
   useEffect(() => {
     if (open) titleRef.current?.focus();
@@ -68,7 +85,7 @@ export function AddActivityForm({
           <FieldError id={id("title-error")} errors={errors.title} />
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-[1fr_10rem]">
+      <div className="grid gap-4 sm:grid-cols-[1fr_9rem_8rem]">
         <div className="space-y-2">
           <Label htmlFor={id("location")}>Location (optional)</Label>
           <PlaceSearchInput
@@ -85,7 +102,8 @@ export function AddActivityForm({
           <select
             id={id("category")}
             name="category"
-            defaultValue={v.category ?? "SIGHTSEEING"}
+            value={category}
+            onChange={(e) => setCategory(e.target.value as ActivityCategory)}
             className="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
           >
             {CATEGORIES.map((c) => (
@@ -94,6 +112,23 @@ export function AddActivityForm({
               </option>
             ))}
           </select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor={id("duration")}>Time needed</Label>
+          <select
+            id={id("duration")}
+            name="durationMinutes"
+            value={shownDuration}
+            onChange={(e) => setDuration(e.target.value)}
+            className="border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
+          >
+            {durationChoices.map((m) => (
+              <option key={m} value={m}>
+                {formatMinutes(m)}
+              </option>
+            ))}
+          </select>
+          <FieldError id={id("duration-error")} errors={errors.durationMinutes} />
         </div>
       </div>
       <div className="space-y-2">

@@ -10,6 +10,7 @@ import { DayStrip } from "@/components/trips/day-strip";
 import { DeleteTripButton } from "@/components/trips/delete-trip-button";
 import { DestinationGuide } from "@/components/trips/destination-guide";
 import { Suggestions } from "@/components/trips/suggestions";
+import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { Button } from "@/components/ui/button";
 import { dayColor } from "@/lib/day-colors";
 import { daysBetweenInclusive, formatDay, formatRange } from "@/lib/dates";
@@ -96,6 +97,11 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
           {trip.notes && (
             <p className="max-w-prose text-sm whitespace-pre-line">{trip.notes}</p>
           )}
+          <TimeBreakdown
+            activities={trip.days.flatMap((d) => d.activities)}
+            heading="Whole trip"
+            className="max-w-xl pt-2"
+          />
         </div>
         <DeleteTripButton
           tripId={trip.id}

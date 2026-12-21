@@ -1,13 +1,20 @@
 "use client";
 
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { Clock, MapPin, Trash2, Undo2 } from "lucide-react";
+import { Clock, MapPin, Timer, Trash2, Undo2 } from "lucide-react";
 
-import { deleteActivity, restoreActivity } from "@/app/actions";
+import { deleteActivity, restoreActivity, setActivityDuration } from "@/app/actions";
 import type { Activity } from "@/generated/prisma/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { categoryLabel } from "@/lib/categories";
+import {
+  categoryLabel,
+  DURATION_OPTIONS,
+  endTime,
+  formatMinutes,
+  formatMinutesShort,
+} from "@/lib/categories";
+import { StopIcon } from "./stop-icon";
 
 const UNDO_MS = 8000;
 
@@ -18,8 +25,12 @@ export function ActivityList({
   tripId: string;
   activities: Activity[];
 }) {
-  const [visible, hide] = useOptimistic(activities, (list, id: string) =>
-    list.filter((a) => a.id !== id)
+  const [visible, update] = useOptimistic(
+    activities,
+    (list, change: { remove: string } | { id: string; minutes: number }) =>
+      "remove" in change
+        ? list.filter((a) => a.id !== change.remove)
+        : list.map((a) => (a.id === change.id ? { ...a, durationMinutes: change.minutes } : a))
   );
   const [removed, setRemoved] = useState<Activity | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,9 +45,18 @@ export function ActivityList({
   function remove(activity: Activity) {
     setError(null);
     startTransition(async () => {
-      hide(activity.id);
+      update({ remove: activity.id });
       const id = await deleteActivity(tripId, activity.id);
       if (id) setRemoved(activity);
+    });
+  }
+
+  function changeDuration(activity: Activity, minutes: number) {
+    setError(null);
+    startTransition(async () => {
+      update({ id: activity.id, minutes });
+      const err = await setActivityDuration(tripId, activity.id, minutes);
+      if (err) setError(err);
     });
   }
 
@@ -56,19 +76,31 @@ export function ActivityList({
         </p>
       ) : (
         <ul className="space-y-3">
-          {visible.map((activity) => (
+          {visible.map((activity) => {
+            const until = endTime(activity.time, activity.durationMinutes);
+            return (
             <li
               key={activity.id}
-              className="bg-background/60 hover:bg-background flex items-start justify-between gap-3 rounded-lg border p-3 transition-colors"
+              className="bg-background/60 hover:bg-background flex items-start gap-3 rounded-lg border p-3 transition-colors"
             >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+              <StopIcon activity={activity} className="max-sm:size-8" />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="-my-1 flex flex-wrap items-center gap-x-1">
                   {activity.time && (
-                    <span className="text-ink flex items-center gap-1 text-sm font-semibold tabular-nums">
+                    <span className="text-ink flex items-center gap-1 text-sm font-semibold whitespace-nowrap tabular-nums">
                       <Clock className="text-muted-foreground size-3.5" aria-hidden />
-                      {activity.time}
+                      <span>
+                        {activity.time}
+                        {until && <span className="text-muted-foreground font-normal">–{until}</span>}
+                      </span>
                     </span>
                   )}
+                  <DurationPicker
+                    activity={activity}
+                    onChange={(m) => changeDuration(activity, m)}
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium">{activity.title}</span>
                   <Badge variant="secondary">{categoryLabel(activity.category)}</Badge>
                 </div>
@@ -96,7 +128,8 @@ export function ActivityList({
                 <Trash2 aria-hidden />
               </Button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
       <div aria-live="polite">
@@ -112,5 +145,40 @@ export function ActivityList({
         {error && <p className="text-destructive text-sm">{error}</p>}
       </div>
     </div>
+  );
+}
+
+function DurationPicker({
+  activity,
+  onChange,
+}: {
+  activity: Activity;
+  onChange: (minutes: number) => void;
+}) {
+  const current = activity.durationMinutes;
+  const options =
+    current && !DURATION_OPTIONS.includes(current)
+      ? [...DURATION_OPTIONS, current].sort((a, b) => a - b)
+      : DURATION_OPTIONS;
+  return (
+    <label className="hover:bg-muted text-muted-foreground relative flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 text-sm tabular-nums has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+      <Timer className="size-3.5" aria-hidden />
+      <span className="text-foreground font-medium">
+        {current ? formatMinutesShort(current) : "Time?"}
+      </span>
+      <span className="sr-only">Time needed for {activity.title}</span>
+      <select
+        className="absolute inset-0 cursor-pointer opacity-0"
+        value={current ?? ""}
+        onChange={(e) => onChange(Number(e.target.value))}
+      >
+        {!current && <option value="">Not set</option>}
+        {options.map((m) => (
+          <option key={m} value={m}>
+            {formatMinutes(m)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
