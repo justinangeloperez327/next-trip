@@ -11,6 +11,8 @@ export type MapMarker = {
   /** Stop number shown in the pin. Omit for a plain dot. */
   number?: number;
   tone?: "stop" | "suggestion";
+  /** Pin colour, usually the day's route colour. */
+  color?: string;
 };
 
 const TILE_URL =
@@ -31,12 +33,14 @@ export function TripMap({
   center,
   markers,
   path,
+  pathColor = "#12324a",
   className,
   ariaLabel = "Map",
 }: {
   center?: { lat: number; lng: number } | null;
   markers: MapMarker[];
   path?: [number, number][] | null;
+  pathColor?: string;
   className?: string;
   ariaLabel?: string;
 }) {
@@ -57,14 +61,16 @@ export function TripMap({
 
       const bounds = L.latLngBounds([]);
       if (path && path.length > 1) {
-        const line = L.polyline(path, { color: "#2563eb", weight: 4, opacity: 0.8 }).addTo(map);
+        // A white casing under the line keeps it legible on busy tiles.
+        L.polyline(path, { color: "#fff", weight: 8, opacity: 0.9 }).addTo(map);
+        const line = L.polyline(path, { color: pathColor, weight: 4.5, opacity: 0.95 }).addTo(map);
         bounds.extend(line.getBounds());
       }
       for (const m of markers) {
         const suggestion = m.tone === "suggestion";
         const icon = L.divIcon({
           className: "",
-          html: `<span style="display:flex;align-items:center;justify-content:center;width:${suggestion ? 14 : 26}px;height:${suggestion ? 14 : 26}px;border-radius:9999px;background:${suggestion ? "#f59e0b" : "#111827"};color:#fff;font:600 12px/1 ui-sans-serif,system-ui;border:2px solid #fff;box-shadow:0 1px 3px rgb(0 0 0 / .35)">${m.number ?? ""}</span>`,
+          html: `<span style="display:flex;align-items:center;justify-content:center;width:${suggestion ? 14 : 26}px;height:${suggestion ? 14 : 26}px;border-radius:9999px;background:${suggestion ? "#f2b544" : (m.color ?? "#12324a")};color:#fff;font:700 12px/1 var(--font-schibsted),ui-sans-serif,system-ui;border:2px solid #fff;box-shadow:0 1px 3px rgb(0 0 0 / .35)">${m.number ?? ""}</span>`,
           iconSize: suggestion ? [14, 14] : [26, 26],
           iconAnchor: suggestion ? [7, 7] : [13, 13],
         });

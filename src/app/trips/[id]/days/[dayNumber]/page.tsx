@@ -10,6 +10,7 @@ import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { categoryLabel } from "@/lib/categories";
+import { dayColor } from "@/lib/day-colors";
 import { formatDay } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { formatDistance, formatDuration, getRoute } from "@/lib/geo/routing";
@@ -65,6 +66,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
   );
   const stopNumber = new Map(stops.map((a, i) => [a.id, i + 1]));
   const base = `/trips/${trip.id}/days/${dayNumber}`;
+  const color = dayColor(day.dayNumber);
 
   return (
     <div className="space-y-6">
@@ -94,10 +96,13 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
       </div>
 
       <div className="space-y-1">
-        <p className="text-muted-foreground text-sm">
-          Day {day.dayNumber} · {formatDay(day.date)}
+        <p className="text-muted-foreground flex items-center gap-2 text-sm">
+          <span className="font-semibold" style={{ color }}>
+            Day {day.dayNumber}
+          </span>
+          <span>{formatDay(day.date)}</span>
         </p>
-        <h1 className="text-2xl font-semibold tracking-tight">
+        <h1 className="text-ink text-3xl font-bold tracking-tight">
           {day.title || `Day ${day.dayNumber} in ${trip.destination}`}
         </h1>
       </div>
@@ -136,8 +141,10 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
           lng: a.longitude!,
           label: `${i + 1}. ${a.title}`,
           number: i + 1,
+          color,
         }))}
         path={route?.path}
+        pathColor={color}
         className="h-96 w-full overflow-hidden rounded-xl border"
         ariaLabel={`Map of day ${day.dayNumber}`}
       />
@@ -163,16 +170,17 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
             {day.activities.map((a) => {
               const n = stopNumber.get(a.id);
               return (
-                <li key={a.id} className="flex items-start gap-3 rounded-lg border p-3">
+                <li key={a.id} className="bg-card flex items-start gap-3 rounded-lg border p-3">
                   <span
-                    className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${n ? "bg-foreground text-background" : "bg-muted text-muted-foreground"}`}
+                    className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${n ? "text-white" : "bg-muted text-muted-foreground"}`}
+                    style={n ? { backgroundColor: color } : undefined}
                     aria-label={n ? `Stop ${n}` : "Not on the map"}
                   >
                     {n ?? "–"}
                   </span>
                   <div className="min-w-0 space-y-0.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      {a.time && <span className="font-mono text-sm tabular-nums">{a.time}</span>}
+                      {a.time && <span className="text-ink text-sm font-semibold tabular-nums">{a.time}</span>}
                       <span className="font-medium">{a.title}</span>
                       <Badge variant="secondary">{categoryLabel(a.category)}</Badge>
                     </div>

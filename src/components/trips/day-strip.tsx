@@ -10,6 +10,7 @@ export type DayStripItem = {
   label: string;
   title: string | null;
   count: number;
+  color: string;
 };
 
 /**
@@ -67,19 +68,17 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
     setTimeout(() => (jumping.current = false), 1200);
   };
 
-  const chip = (anchor: string, isActive: boolean) =>
+  const chip = (isActive: boolean) =>
     cn(
-      "flex shrink-0 flex-col rounded-md border px-3 py-1.5 text-left text-sm transition-colors",
-      isActive
-        ? "bg-primary text-primary-foreground border-primary"
-        : "bg-background hover:bg-muted"
+      "flex shrink-0 flex-col rounded-lg border px-3 py-1.5 text-left text-sm transition-colors",
+      isActive ? "border-transparent text-white shadow-sm" : "bg-card hover:bg-muted"
     );
 
   return (
     <nav
       ref={navRef}
       aria-label="Jump to a day"
-      className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-20 -mx-4 border-b px-4 py-2 backdrop-blur"
+      className="bg-background/95 supports-[backdrop-filter]:bg-background/85 sticky top-0 z-20 -mx-4 border-b px-4 py-2 backdrop-blur"
     >
       <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
         {items.map((item) => (
@@ -89,9 +88,17 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
               data-anchor={item.anchor}
               onClick={() => jumpTo(item.anchor)}
               aria-current={active === item.anchor ? "location" : undefined}
-              className={chip(item.anchor, active === item.anchor)}
+              className={chip(active === item.anchor)}
+              style={active === item.anchor ? { backgroundColor: item.color } : undefined}
             >
-              <span className="font-medium">
+              <span className="flex items-center gap-1.5 font-semibold whitespace-nowrap">
+                {active !== item.anchor && (
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: item.color }}
+                    aria-hidden
+                  />
+                )}
                 {item.label}
                 <span
                   className={cn(
@@ -119,10 +126,14 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
             data-anchor={placesAnchor}
             onClick={() => jumpTo(placesAnchor)}
             aria-current={active === placesAnchor ? "location" : undefined}
-            className={cn(chip(placesAnchor, active === placesAnchor), "h-full justify-center")}
+            className={cn(
+              chip(active === placesAnchor),
+              active === placesAnchor && "bg-sun text-ink",
+              "h-full justify-center"
+            )}
           >
-            <span className="flex items-center gap-1.5 font-medium">
-              <Sparkles className="size-3.5" aria-hidden />
+            <span className="flex items-center gap-1.5 font-semibold whitespace-nowrap">
+              <Sparkles className="size-3.5 text-[#B66A0C]" aria-hidden />
               Places to visit
             </span>
           </a>

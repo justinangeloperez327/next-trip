@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Schibsted_Grotesk } from "next/font/google";
 import { Plane } from "lucide-react";
 
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const schibsted = Schibsted_Grotesk({
+  variable: "--font-schibsted",
   subsets: ["latin"],
 });
 
@@ -24,13 +19,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${schibsted.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <header className="border-b">
+        <header className="bg-ink text-primary-foreground">
           <div className="mx-auto flex h-14 w-full max-w-4xl items-center px-4">
-            <Link href="/" className="flex items-center gap-2 font-semibold">
-              <Plane className="size-4" aria-hidden />
+            <Link
+              href="/"
+              className="focus-visible:ring-sun/70 flex items-center gap-2.5 rounded-md text-lg font-bold tracking-tight outline-none focus-visible:ring-[3px]"
+            >
+              <span className="bg-sun text-ink flex size-7 items-center justify-center rounded-full">
+                <Plane className="size-4 -rotate-45" aria-hidden />
+              </span>
               Next Trip
             </Link>
           </div>

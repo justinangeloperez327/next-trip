@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { dayColor } from "@/lib/day-colors";
 import { daysBetweenInclusive, formatRange } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
@@ -18,7 +19,7 @@ export default function HomePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Your trips</h1>
+          <h1 className="text-ink text-3xl font-bold tracking-tight">Your trips</h1>
           <p className="text-muted-foreground text-sm">
             Plan each day of your next getaway.
           </p>
@@ -41,7 +42,12 @@ export default function HomePage() {
 async function TripList() {
   const trips = await prisma.trip.findMany({
     orderBy: { startDate: "asc" },
-    include: { _count: { select: { days: true } } },
+    include: {
+      days: {
+        orderBy: { dayNumber: "asc" },
+        select: { dayNumber: true, _count: { select: { activities: true } } },
+      },
+    },
   });
 
   if (trips.length === 0) {
@@ -63,9 +69,10 @@ async function TripList() {
       {trips.map((trip) => (
         <li key={trip.id}>
           <Link href={`/trips/${trip.id}`} className="block rounded-xl focus-visible:outline-2">
-            <Card className="hover:border-foreground/20 transition-colors">
-              <CardHeader>
-                <CardTitle>{trip.title}</CardTitle>
+            <Card className="hover:border-ink/30 gap-0 overflow-hidden pt-0 transition-colors hover:shadow-md">
+              <DayBar days={trip.days} />
+              <CardHeader className="pt-5">
+                <CardTitle className="text-ink text-lg font-bold">{trip.title}</CardTitle>
                 <CardDescription className="flex flex-col gap-1">
                   <span className="flex items-center gap-1.5">
                     <MapPin className="size-3.5" aria-hidden />
@@ -85,6 +92,33 @@ async function TripList() {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** One segment per day in its route colour; days with nothing planned are faded. */
+function DayBar({
+  days,
+}: {
+  days: { dayNumber: number; _count: { activities: number } }[];
+}) {
+  const planned = days.filter((d) => d._count.activities > 0).length;
+  return (
+    <div
+      className="flex h-2 gap-0.5"
+      role="img"
+      aria-label={`${planned} of ${days.length} days planned`}
+    >
+      {days.map((d) => (
+        <span
+          key={d.dayNumber}
+          className="flex-1"
+          style={{
+            backgroundColor: dayColor(d.dayNumber),
+            opacity: d._count.activities > 0 ? 1 : 0.25,
+          }}
+        />
+      ))}
+    </div>
   );
 }
 

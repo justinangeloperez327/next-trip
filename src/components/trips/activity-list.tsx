@@ -59,13 +59,13 @@ export function ActivityList({
           {visible.map((activity) => (
             <li
               key={activity.id}
-              className="flex items-start justify-between gap-3 rounded-lg border p-3"
+              className="bg-background/60 hover:bg-background flex items-start justify-between gap-3 rounded-lg border p-3 transition-colors"
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   {activity.time && (
-                    <span className="flex items-center gap-1 font-mono text-sm tabular-nums">
-                      <Clock className="size-3.5" aria-hidden />
+                    <span className="text-ink flex items-center gap-1 text-sm font-semibold tabular-nums">
+                      <Clock className="text-muted-foreground size-3.5" aria-hidden />
                       {activity.time}
                     </span>
                   )}
@@ -75,7 +75,7 @@ export function ActivityList({
                 {activity.location && (
                   <p className="text-muted-foreground flex items-center gap-1 text-sm">
                     <MapPin
-                      className={`size-3.5 shrink-0 ${activity.latitude != null ? "text-emerald-600" : ""}`}
+                      className={`size-3.5 shrink-0 ${activity.latitude != null ? "text-[#0E7C7B]" : ""}`}
                       aria-hidden
                     />
                     {activity.location}

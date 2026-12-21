@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import { dayColor } from "@/lib/day-colors";
 import { formatDay } from "@/lib/dates";
 import { ActivityList } from "./activity-list";
 import { AddActivityForm } from "./add-activity-form";
@@ -28,12 +29,16 @@ export function DayCard({
   near?: { lat: number; lng: number } | null;
 }) {
   const pinned = day.activities.filter((a) => a.latitude != null).length;
+  const color = dayColor(day.dayNumber);
   return (
-    <Card>
+    <Card className="border-l-4" style={{ borderLeftColor: color }}>
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardDescription>
-            Day {day.dayNumber} · {formatDay(day.date)}
+          <CardDescription className="flex items-center gap-2">
+            <span className="font-semibold" style={{ color }}>
+              Day {day.dayNumber}
+            </span>
+            <span>{formatDay(day.date)}</span>
           </CardDescription>
           <Button asChild variant="ghost" size="sm" className="-my-1.5">
             <Link href={`/trips/${tripId}/days/${day.dayNumber}`}>

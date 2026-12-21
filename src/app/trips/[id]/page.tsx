@@ -11,6 +11,7 @@ import { DeleteTripButton } from "@/components/trips/delete-trip-button";
 import { DestinationGuide } from "@/components/trips/destination-guide";
 import { Suggestions } from "@/components/trips/suggestions";
 import { Button } from "@/components/ui/button";
+import { dayColor } from "@/lib/day-colors";
 import { daysBetweenInclusive, formatDay, formatRange } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { prisma } from "@/lib/prisma";
@@ -69,6 +70,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
         lng: a.longitude!,
         label: `Day ${day.dayNumber}: ${a.title}`,
         number: day.dayNumber,
+        color: dayColor(day.dayNumber),
       }))
   );
   const dayOptions = trip.days.map((d) => ({
@@ -80,7 +82,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
     <div className="space-y-8">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">
-          <h1 className="text-3xl font-semibold tracking-tight">{trip.title}</h1>
+          <h1 className="text-ink text-4xl font-bold tracking-tight">{trip.title}</h1>
           <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <span className="flex items-center gap-1.5">
               <MapPin className="size-4" aria-hidden />
@@ -121,6 +123,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
           label: `Day ${d.dayNumber}`,
           title: d.title,
           count: d.activities.length,
+          color: dayColor(d.dayNumber),
         }))}
       />
 
@@ -134,7 +137,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
 
       <section id="places" className="scroll-mt-24 space-y-4" aria-labelledby="suggestions-heading">
         <div>
-          <h2 id="suggestions-heading" className="text-xl font-semibold tracking-tight">
+          <h2 id="suggestions-heading" className="text-ink text-2xl font-bold tracking-tight">
             Places to visit
           </h2>
           <p className="text-muted-foreground text-sm">

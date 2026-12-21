@@ -6,8 +6,11 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-schibsted);
+  --font-mono: ui-monospace, monospace;
+  --color-ink: var(--ink);
+  --color-sun: var(--sun);
+  --color-paper: var(--paper);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -44,38 +47,42 @@
 }
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --radius: 0.75rem;
+  /* Atlas palette: map paper, atlas ink, a saffron highlight. */
+  --paper: #eef3f1;
+  --ink: #12324a;
+  --sun: #f2b544;
+  --background: var(--paper);
+  --foreground: #142b3b;
+  --card: #ffffff;
+  --card-foreground: #142b3b;
+  --popover: #ffffff;
+  --popover-foreground: #142b3b;
+  --primary: var(--ink);
+  --primary-foreground: #f6faf9;
+  --secondary: #e3ecea;
+  --secondary-foreground: #1d3a4d;
+  --muted: #e6eeec;
+  --muted-foreground: #56707d;
+  --accent: #e3ecea;
+  --accent-foreground: #12324a;
+  --destructive: #c23a2b;
+  --border: #d5e0dd;
+  --input: #c9d6d3;
+  --ring: #2f7d8c;
+  --chart-1: #0e7c7b;
+  --chart-2: #2f62c8;
+  --chart-3: #b66a0c;
+  --chart-4: #b83a6e;
+  --chart-5: #6650b8;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #142b3b;
+  --sidebar-primary: var(--ink);
+  --sidebar-primary-foreground: #f6faf9;
+  --sidebar-accent: #e3ecea;
+  --sidebar-accent-foreground: #12324a;
+  --sidebar-border: #d5e0dd;
+  --sidebar-ring: #2f7d8c;
 }
 
 .dark {
@@ -119,10 +126,24 @@
   body {
     @apply bg-background text-foreground;
   }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--sun) 45%, transparent);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
   }
+}
+
+/* Outside @layer so it wins over leaflet.css, which is unlayered. */
+.leaflet-container.leaflet-container {
+  background: var(--muted);
+  font-family: var(--font-sans);
 }
