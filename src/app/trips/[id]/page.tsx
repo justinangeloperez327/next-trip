@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, ListChecks, MapPin, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarDays, ListChecks, Map as MapIcon, MapPin, Sparkles } from "lucide-react";
 
 import { TripMap } from "@/components/map/trip-map";
 import { DayCard } from "@/components/trips/day-card";
@@ -16,7 +16,7 @@ import { TripDetails } from "@/components/trips/trip-details";
 import { TripTabs, type TripTab } from "@/components/trips/trip-tabs";
 import { Button } from "@/components/ui/button";
 import { dayColor } from "@/lib/day-colors";
-import { daysBetweenInclusive, formatDay, formatRange, toDateInput } from "@/lib/dates";
+import { daysBetweenInclusive, formatDay, formatRange, plural, toDateInput } from "@/lib/dates";
 import { dayArea } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { prisma } from "@/lib/prisma";
@@ -88,6 +88,38 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
   const packing = trip.items.filter((i) => i.list === "PACKING");
 
   const tabs: TripTab[] = [
+    {
+      id: "overview",
+      label: "Overview",
+      marker: <MapIcon className="size-3.5" aria-hidden />,
+      detail: "Map and notes",
+      panel: (
+        <div className="space-y-6">
+          {trip.notes && <p className="max-w-prose text-sm whitespace-pre-line">{trip.notes}</p>}
+          <TimeBreakdown
+            activities={trip.days.flatMap((d) => d.activities)}
+            heading="Whole trip"
+            className="max-w-xl"
+          />
+          <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+            <TripMap
+              center={center}
+              markers={markers}
+              ariaLabel={`Map of ${trip.destination}`}
+            />
+            <Suspense fallback={<div className="bg-muted h-72 animate-pulse rounded-xl" />}>
+              <DestinationGuide destination={trip.destination} />
+            </Suspense>
+          </div>
+          <DeleteTripButton
+            tripId={trip.id}
+            tripTitle={trip.title}
+            dayCount={trip.days.length}
+            activityCount={trip.days.reduce((n, d) => n + d.activities.length, 0)}
+          />
+        </div>
+      ),
+    },
     ...trip.days.map((day) => ({
       id: `day-${day.dayNumber}`,
       label: `Day ${day.dayNumber}`,
@@ -166,7 +198,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5">
       <TodayLink
         days={trip.days.map((d) => ({
           tripId: trip.id,
@@ -175,52 +207,30 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
           title: d.title,
         }))}
       />
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 flex-1 space-y-2">
-          <TripDetails
-            tripId={trip.id}
-            title={trip.title}
-            notes={trip.notes}
-            startDate={toDateInput(trip.startDate)}
-            endDate={toDateInput(trip.endDate)}
-          >
-            <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <span className="flex items-center gap-1.5">
-                <MapPin className="size-4" aria-hidden />
-                {trip.destination}
-              </span>
-              <span className="flex items-center gap-1.5">
-                <CalendarDays className="size-4" aria-hidden />
-                {formatRange(trip.startDate, trip.endDate)} · {totalDays} {totalDays === 1 ? "day" : "days"}
-              </span>
-            </div>
-          </TripDetails>
-          <TimeBreakdown
-            activities={trip.days.flatMap((d) => d.activities)}
-            heading="Whole trip"
-            className="max-w-xl pt-2"
-          />
-        </div>
-        <DeleteTripButton
+      <div className="space-y-2">
+        <TripDetails
           tripId={trip.id}
-          tripTitle={trip.title}
-          dayCount={trip.days.length}
-          activityCount={trip.days.reduce((n, d) => n + d.activities.length, 0)}
-        />
+          title={trip.title}
+          destination={trip.destination}
+          notes={trip.notes}
+          startDate={toDateInput(trip.startDate)}
+          endDate={toDateInput(trip.endDate)}
+        >
+          <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <span className="flex items-center gap-1.5">
+              <MapPin className="size-4" aria-hidden />
+              {trip.destination}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <CalendarDays className="size-4" aria-hidden />
+              {formatRange(trip.startDate, trip.endDate)} · {plural(totalDays, "day")}
+            </span>
+          </div>
+        </TripDetails>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
-        <TripMap
-          center={center}
-          markers={markers}
-          ariaLabel={`Map of ${trip.destination}`}
-        />
-        <Suspense fallback={<div className="bg-muted h-72 animate-pulse rounded-xl" />}>
-          <DestinationGuide destination={trip.destination} />
-        </Suspense>
-      </div>
-
-      <TripTabs tabs={tabs} />
+      {/* Overview comes first in the row, but the plan is what opens. */}
+      <TripTabs tabs={tabs} defaultId="day-1" />
     </div>
   );
 }

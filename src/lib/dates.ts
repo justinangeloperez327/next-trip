@@ -22,6 +22,11 @@ export function daysBetweenInclusive(start: Date, end: Date): number {
   return Math.round((end.getTime() - start.getTime()) / DAY_MS) + 1;
 }
 
+/** "1 day", "9 days". */
+export function plural(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
 const longFormat = new Intl.DateTimeFormat("en-US", {
   weekday: "short",
   month: "short",

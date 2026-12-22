@@ -11,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { daysBetweenInclusive, formatRange, toDateInput } from "@/lib/dates";
+import { daysBetweenInclusive, formatRange, plural, toDateInput } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
 export default function HomePage() {
@@ -95,7 +95,7 @@ async function TripList() {
                     </span>
                   </CardDescription>
                   <Badge variant="secondary" className="mt-1">
-                    {daysBetweenInclusive(trip.startDate, trip.endDate)} days
+                    {plural(daysBetweenInclusive(trip.startDate, trip.endDate), "day")}
                   </Badge>
                 </CardHeader>
               </Card>

@@ -16,13 +16,17 @@ import { useSaveForm } from "./use-save-form";
 type Trip = {
   tripId: string;
   title: string;
+  destination: string;
   notes: string | null;
   /** Calendar dates, "2027-01-25". */
   startDate: string;
   endDate: string;
 };
 
-/** Trip name, dates and notes, with an edit form. `children` sit under the name. */
+/**
+ * Trip name with a form to edit it, the destination, dates and notes.
+ * `children` sit under the name.
+ */
 export function TripDetails({ children, ...trip }: Trip & { children: ReactNode }) {
   const [editing, setEditing] = useState(false);
 
@@ -37,15 +41,14 @@ export function TripDetails({ children, ...trip }: Trip & { children: ReactNode 
           variant="ghost"
           size="icon-sm"
           className="mt-1"
-          aria-label="Edit trip name, dates and notes"
-          title="Edit name, dates and notes"
+          aria-label="Edit trip name, destination, dates and notes"
+          title="Edit trip"
           onClick={() => setEditing(true)}
         >
           <Pencil aria-hidden />
         </Button>
       </div>
       {children}
-      {trip.notes && <p className="max-w-prose text-sm whitespace-pre-line">{trip.notes}</p>}
     </>
   );
 }
@@ -53,6 +56,7 @@ export function TripDetails({ children, ...trip }: Trip & { children: ReactNode 
 function TripDetailsForm({
   tripId,
   title,
+  destination,
   notes,
   startDate,
   endDate,
@@ -81,6 +85,18 @@ function TripDetailsForm({
           aria-describedby="trip-title-error"
         />
         <FieldError id="trip-title-error" errors={state.fieldErrors?.title} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="trip-destination">Destination</Label>
+        <Input
+          id="trip-destination"
+          name="destination"
+          defaultValue={destination}
+          required
+          maxLength={120}
+          aria-describedby="trip-destination-error"
+        />
+        <FieldError id="trip-destination-error" errors={state.fieldErrors?.destination} />
       </div>
       <TripDateFields startDate={startDate} endDate={endDate} errors={state.fieldErrors} />
       <div className="space-y-2">

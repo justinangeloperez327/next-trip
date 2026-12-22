@@ -27,7 +27,8 @@ function escapeHtml(s: string) {
 
 /**
  * Leaflet map with OpenStreetMap tiles. Leaflet touches `window`, so it is
- * loaded in an effect and never runs on the server.
+ * loaded in an effect and never runs on the server. In a hidden tab it waits
+ * until it's shown: Leaflet can't fit its pins into a box with no size.
  */
 export function TripMap({
   center,
@@ -50,7 +51,8 @@ export function TripMap({
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    let started = false;
+    const draw = async () => {
       const L = (await import("leaflet")).default;
       if (cancelled || !el.current) return;
 
@@ -87,9 +89,18 @@ export function TripMap({
       } else {
         map.setView([20, 0], 2);
       }
-    })();
+    };
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width === 0) return;
+      if (started) return mapRef.current?.invalidateSize();
+      started = true;
+      // With no signal Leaflet can't load. Showing the map again retries.
+      draw().catch(() => (started = false));
+    });
+    if (el.current) observer.observe(el.current);
     return () => {
       cancelled = true;
+      observer.disconnect();
       mapRef.current?.remove();
       mapRef.current = null;
     };

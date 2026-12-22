@@ -47,12 +47,12 @@ function formValues(formData: FormData): Record<string, string> {
 const optionalText = z
   .string()
   .trim()
-  .max(2000)
+  .max(2000, "Keep this under 2,000 characters.")
   .transform((v) => (v === "" ? null : v));
 
 const tripSchema = z.object({
-  title: z.string().trim().min(1, "Give your trip a name.").max(120),
-  destination: z.string().trim().min(1, "Where are you going?").max(120),
+  title: z.string().trim().min(1, "Give your trip a name.").max(120, "Keep this under 120 characters."),
+  destination: z.string().trim().min(1, "Where are you going?").max(120, "Keep this under 120 characters."),
   startDate: z.string().min(1, "Pick a start date."),
   endDate: z.string().min(1, "Pick an end date."),
   notes: optionalText,
@@ -117,19 +117,32 @@ export async function createTrip(
 }
 
 /**
- * Changes a trip's name, dates and notes. Days keep their number, so a new
+ * Changes a trip's name, destination, dates and notes. Days keep their number, so a new
  * start date moves every day and its stops along with it. A longer trip gets
  * empty days at the end. A shorter one loses its last days, and asks first
  * when any of them has a title or stops.
  */
 export async function updateTrip(tripId: string, formData: FormData): Promise<FormState> {
   const values = formValues(formData);
-  const parsed = tripSchema.omit({ destination: true }).safeParse(values);
+  const parsed = tripSchema.safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   const dates = parseTripDates(parsed.data);
   if ("fieldErrors" in dates) return { fieldErrors: dates.fieldErrors };
   const { startDate, endDate, dayCount } = dates;
-  const { title, notes } = parsed.data;
+  const { title, destination, notes } = parsed.data;
+
+  // Look up a new destination before the transaction, which holds a lock. When
+  // the lookup is down the centre is cleared, and pages look it up themselves.
+  const saved = await prisma.trip.findUnique({
+    where: { id: tripId },
+    select: { destination: true },
+  });
+  const center =
+    saved && saved.destination !== destination ? await geocodeDestination(destination) : undefined;
+  const place =
+    center === undefined
+      ? {}
+      : { destination, latitude: center?.lat ?? null, longitude: center?.lng ?? null };
 
   const result = await prisma.$transaction(async (tx): Promise<FormState> => {
     // Lock the trip so two saves can't both add or remove days.
@@ -150,7 +163,7 @@ export async function updateTrip(tripId: string, formData: FormData): Promise<Fo
       if (values.confirmRemoval !== token) return { removal: { days: planned, token } };
     }
 
-    await tx.trip.update({ where: { id: tripId }, data: { title, notes, startDate, endDate } });
+    await tx.trip.update({ where: { id: tripId }, data: { title, notes, startDate, endDate, ...place } });
     await tx.day.deleteMany({ where: { tripId, dayNumber: { gt: dayCount } } });
     await tx.$executeRaw`
       UPDATE "Day" SET "date" = ${toDateInput(startDate)}::date + ("dayNumber" - 1)

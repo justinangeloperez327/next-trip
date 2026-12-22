@@ -5,17 +5,13 @@ import { useState } from "react";
 import type { FormState } from "@/app/actions";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { addDays, daysBetweenInclusive, parseDateInput, toDateInput } from "@/lib/dates";
+import { addDays, daysBetweenInclusive, parseDateInput, plural, toDateInput } from "@/lib/dates";
 import { FieldError } from "./field-error";
 
 function countDays(start: string, end: string): number | null {
   const from = parseDateInput(start);
   const to = parseDateInput(end);
   return from && to && to >= from ? daysBetweenInclusive(from, to) : null;
-}
-
-function plural(count: number): string {
-  return `${count} ${count === 1 ? "day" : "days"}`;
 }
 
 /**
@@ -54,9 +50,9 @@ export function TripDateFields({
   if (count) {
     if (start !== startDate) effects.push("Every day and its stops move to the new dates.");
     if (count > savedLength) {
-      effects.push(`Adds ${plural(count - savedLength)} at the end.`);
+      effects.push(`Adds ${plural(count - savedLength, "day")} at the end.`);
     } else if (count < savedLength) {
-      effects.push(`Removes the last ${plural(savedLength - count)}.`);
+      effects.push(`Removes the last ${plural(savedLength - count, "day")}.`);
     }
   }
 
@@ -94,7 +90,7 @@ export function TripDateFields({
         </div>
       </div>
       <p id="trip-dates-hint" aria-live="polite" className="text-muted-foreground text-sm">
-        {count ? [`${plural(count)}.`, ...effects].join(" ") : "Pick an end date on or after the start."}
+        {count ? [`${plural(count, "day")}.`, ...effects].join(" ") : "Pick an end date on or after the start."}
       </p>
     </div>
   );

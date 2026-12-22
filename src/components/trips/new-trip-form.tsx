@@ -8,11 +8,18 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { SAVE_FAILED, trySave } from "@/lib/save";
 import { FieldError } from "./field-error";
 
 export function NewTripForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(
-    createTrip,
+    (prev, formData) =>
+      trySave<FormState, FormState>(() => createTrip(prev, formData), {
+        error: SAVE_FAILED,
+        values: Object.fromEntries(
+          [...formData].filter((e): e is [string, string] => typeof e[1] === "string")
+        ),
+      }),
     {}
   );
   const errors = state.fieldErrors ?? {};
@@ -29,6 +36,7 @@ export function NewTripForm() {
               name="title"
               defaultValue={v.title}
               placeholder="e.g. Georgia getaway"
+              maxLength={120}
               required
               aria-invalid={!!errors.title}
               aria-describedby="title-error"
@@ -43,6 +51,7 @@ export function NewTripForm() {
               name="destination"
               defaultValue={v.destination}
               placeholder="e.g. Tbilisi, Georgia"
+              maxLength={120}
               required
               aria-invalid={!!errors.destination}
               aria-describedby="destination-error"
@@ -56,7 +65,7 @@ export function NewTripForm() {
               <Input
                 id="startDate"
                 name="startDate"
-              defaultValue={v.startDate}
+                defaultValue={v.startDate}
                 type="date"
                 required
                 aria-invalid={!!errors.startDate}
@@ -69,7 +78,7 @@ export function NewTripForm() {
               <Input
                 id="endDate"
                 name="endDate"
-              defaultValue={v.endDate}
+                defaultValue={v.endDate}
                 type="date"
                 required
                 aria-invalid={!!errors.endDate}
@@ -86,11 +95,17 @@ export function NewTripForm() {
               name="notes"
               defaultValue={v.notes}
               placeholder="Flights, visas, packing reminders…"
+              maxLength={2000}
+              aria-invalid={!!errors.notes}
+              aria-describedby="notes-error"
             />
+            <FieldError id="notes-error" errors={errors.notes} />
           </div>
 
           {state.error && (
-            <p className="text-destructive text-sm">{state.error}</p>
+            <p role="alert" className="text-destructive text-sm">
+              {state.error}
+            </p>
           )}
 
           <Button type="submit" disabled={pending} className="w-full sm:w-auto">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 
 import { deleteTrip } from "@/app/actions";
@@ -16,6 +16,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { plural } from "@/lib/dates";
+import { trySave } from "@/lib/save";
 
 export function DeleteTripButton({
   tripId,
@@ -29,6 +31,7 @@ export function DeleteTripButton({
   activityCount: number;
 }) {
   const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <AlertDialog>
@@ -42,10 +45,14 @@ export function DeleteTripButton({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete &ldquo;{tripTitle}&rdquo;?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes all {dayCount} days and {activityCount}{" "}
-            {activityCount === 1 ? "activity" : "activities"} in this trip. You can&apos;t undo
-            this.
+            This removes {dayCount === 1 ? "the 1 day" : `all ${dayCount} days`} and{" "}
+            {plural(activityCount, "stop")} in this trip. You can&apos;t undo this.
           </AlertDialogDescription>
+          {error && (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          )}
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Keep trip</AlertDialogCancel>
@@ -54,7 +61,14 @@ export function DeleteTripButton({
             disabled={pending}
             onClick={(e) => {
               e.preventDefault();
-              startTransition(() => deleteTrip(tripId));
+              setError(null);
+              startTransition(async () => {
+                const err = await trySave(async () => {
+                  await deleteTrip(tripId);
+                  return null;
+                }, "Couldn't delete the trip. Check your connection and try again.");
+                setError(err);
+              });
             }}
           >
             {pending ? "Deleting…" : "Delete trip"}
