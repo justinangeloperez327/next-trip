@@ -33,6 +33,13 @@ export function authConfig(): AuthConfig | null {
   return { googleClientId, googleClientSecret, secret, ownerEmail, baseUrl };
 }
 
+/** Names of the sign-in settings that still have no value. Never their values. */
+export function missingAuthSettings(): string[] {
+  const names = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "BETTER_AUTH_SECRET", "OWNER_EMAIL"];
+  if (!process.env.VERCEL_PROJECT_PRODUCTION_URL) names.push("BETTER_AUTH_URL");
+  return names.filter((name) => !process.env[name]?.trim());
+}
+
 function createAuth(config: AuthConfig) {
   return betterAuth({
     appName: "Next Trip",

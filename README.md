@@ -57,6 +57,9 @@ first. Hiding a button is not a check.
 | `BETTER_AUTH_URL` | The site's address. On Vercel it defaults to the production domain |
 | `OWNER_EMAIL` | The Google account that owns trips without an owner: those from before sign-in, and those added by a migration |
 
+`/api/setup` says whether sign-in is on and which variables are missing, by name
+only. A new or changed variable needs a new deployment to take effect.
+
 Until all of them are set, the site has no accounts and works for anyone with
 the link. Once anyone has signed in, a missing variable closes the site instead
 of opening it.
