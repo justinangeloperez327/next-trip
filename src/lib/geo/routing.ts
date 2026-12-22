@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 
+import { distance } from "./area";
 import { fetchJson, withFallback } from "./http";
 import type { LatLng, Route, TravelMode } from "./types";
 
@@ -101,64 +102,54 @@ export async function getRoute(stops: LatLng[], mode: TravelMode): Promise<Route
   }
 }
 
-// ---------- Stop order ----------
+// ---------- Travel times, for ordering stops ----------
 
-type OrsOptimization = {
-  routes?: { steps: { type: string; id?: number; job?: number }[] }[];
-  unassigned?: { id: number }[];
-};
+type Matrix = { durations?: (number | null)[][] };
 
-async function orsOptimize(stops: LatLng[], mode: TravelMode): Promise<number[]> {
-  const [start, ...rest] = stops;
-  const data = await fetchJson<OrsOptimization>("OpenRouteService", `${ORS_URL}/optimization`, {
+async function orsMatrix(stops: LatLng[], mode: TravelMode): Promise<Matrix> {
+  return fetchJson<Matrix>("OpenRouteService", `${ORS_URL}/v2/matrix/${orsProfile(mode)}`, {
     method: "POST",
     headers: { Authorization: orsKey(), "Content-Type": "application/json" },
-    body: JSON.stringify({
-      jobs: rest.map((s, i) => ({ id: i + 1, location: lngLat(s) })),
-      vehicles: [{ id: 1, profile: orsProfile(mode), start: lngLat(start) }],
-    }),
-    timeoutMs: 20_000,
+    body: JSON.stringify({ locations: stops.map(lngLat), metrics: ["duration"] }),
   });
-  const visited = (data.routes?.[0]?.steps ?? [])
-    .filter((s) => s.type === "job")
-    .map((s) => s.id ?? s.job!)
-    .filter((id) => id >= 1 && id <= rest.length);
-  const missing = rest.map((_, i) => i + 1).filter((id) => !visited.includes(id));
-  return [0, ...visited, ...missing];
 }
 
-type OsrmTrip = { code: string; waypoints: { waypoint_index: number }[] };
-
-async function osrmOptimize(stops: LatLng[], mode: TravelMode): Promise<number[]> {
+async function osrmMatrix(stops: LatLng[], mode: TravelMode): Promise<Matrix> {
   const { base, profile } = osrmBase(mode);
   const coords = stops.map((s) => lngLat(s).join(",")).join(";");
-  const data = await fetchJson<OsrmTrip>(
+  return fetchJson<Matrix>(
     "OSRM",
-    `${base}/trip/v1/${profile}/${coords}?source=first&destination=any&roundtrip=false&overview=false`
+    `${base}/table/v1/${profile}/${coords}?annotations=duration`
   );
-  if (data.code !== "Ok") throw new Error(`OSRM: ${data.code}`);
-  return data.waypoints
-    .map((w, input) => ({ input, at: w.waypoint_index }))
-    .sort((a, b) => a.at - b.at)
-    .map((w) => w.input);
 }
 
 /**
- * Shortest visiting order for the stops, keeping the first stop first.
- * Returns indices into `stops`.
+ * Seconds between every pair of stops, by index. Falls back to straight lines
+ * at a steady speed when the route services can't answer.
  */
-export async function optimizeStopOrder(stops: LatLng[], mode: TravelMode): Promise<number[]> {
-  if (stops.length < 3) return stops.map((_, i) => i);
-  const order = process.env.OPENROUTESERVICE_API_KEY
-    ? await withFallback(
-        () => orsOptimize(stops, mode),
-        () => osrmOptimize(stops, mode),
-        "optimize"
-      )
-    : await osrmOptimize(stops, mode);
-  // Guard against a malformed answer: it must be a permutation.
-  const valid = order.length === stops.length && new Set(order).size === stops.length;
-  return valid ? order : stops.map((_, i) => i);
+export async function travelTimes(
+  stops: LatLng[],
+  mode: TravelMode
+): Promise<{ seconds: number[][]; byRoad: boolean }> {
+  const metersPerSecond = mode === "walk" ? 1.3 : 14;
+  const direct = stops.map((a) => stops.map((b) => distance(a, b) / metersPerSecond));
+  try {
+    const { durations } = process.env.OPENROUTESERVICE_API_KEY
+      ? await withFallback(
+          () => orsMatrix(stops, mode),
+          () => osrmMatrix(stops, mode),
+          "travel times"
+        )
+      : await osrmMatrix(stops, mode);
+    const complete =
+      durations?.length === stops.length &&
+      durations.every((row) => row.length === stops.length && row.every((v) => v !== null));
+    // Mixing road times with straight lines would favour the pairs with no road.
+    if (complete) return { seconds: durations as number[][], byRoad: true };
+  } catch (err) {
+    console.warn("[travel times] failed:", (err as Error).message);
+  }
+  return { seconds: direct, byRoad: false };
 }
 
 export function formatDistance(meters: number): string {

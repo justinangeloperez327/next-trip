@@ -26,6 +26,41 @@ Open http://localhost:3000.
 
 Add more shadcn/ui components with `pnpm dlx shadcn@latest add <component>`.
 
+## Sign-in and sharing
+
+People sign in with Google ([Better Auth](https://better-auth.com), sessions in
+Postgres). A trip is visible to its owner and the people they invite, and
+everyone else gets a "not found" page.
+
+| Role | Can do |
+| --- | --- |
+| Owner | Everything, including inviting people and deleting the trip |
+| Can edit | Change the plan, bookings and packing |
+| View only | See the trip |
+
+The owner makes an invite link for a role on the trip page and sends it
+themselves; the app sends no email. A link works for 14 days, for anyone who has
+it. Removing a person also turns off the trip's links.
+
+**Access checks** live in `src/lib/access.ts`. Every page that shows a trip calls
+`requireTripPage`, and every server action that touches one calls `tripDenied`
+first. Hiding a button is not a check.
+
+**Setup** needs an OAuth client of type *Web application* from the
+[Google Auth Platform](https://console.cloud.google.com/auth/clients), with
+`<site address>/api/auth/callback/google` as an authorized redirect URI, and:
+
+| Variable | What it is |
+| --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | From the OAuth client |
+| `BETTER_AUTH_SECRET` | Random text of 32 characters or more that signs sessions |
+| `BETTER_AUTH_URL` | The site's address. On Vercel it defaults to the production domain |
+| `OWNER_EMAIL` | The Google account that owns trips without an owner: those from before sign-in, and those added by a migration |
+
+Until all of them are set, the site has no accounts and works for anyone with
+the link. Once anyone has signed in, a missing variable closes the site instead
+of opening it.
+
 ## Maps, places and routes
 
 Everything here is free and built on OpenStreetMap data. No key is required to
@@ -40,7 +75,7 @@ get started; the two free keys make suggestions and routing better.
 | Destination centre | When a trip is created | Nominatim | Photon |
 | Directions to a stop | Day page | Opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) by link, no key | none |
 | Route, distance, time | Day page (`/trips/:id/days/:n`) | [OpenRouteService](https://openrouteservice.org) (key) | [OSRM](https://project-osrm.org) |
-| Best stop order | Day page, "Reorder stops" | OpenRouteService optimization | OSRM trip |
+| Best stop order | Day page, "Reorder stops" | Travel times from OpenRouteService | OSRM, then straight lines |
 | Map | Trip and day pages | Leaflet + OSM tiles | none |
 
 ### Environment variables
@@ -76,9 +111,12 @@ driving when two stops in a row are more than 3 km apart, otherwise walking.
 
 ### Stop order and times
 
-"Reorder stops" keeps the first stop first and orders the rest for the
-shortest route. The itinerary still sorts by time first, so stops with a set
-time keep their time order; only untimed stops move.
+"Reorder stops" shortens the travel between stops. Meals, transport, hotels
+and stops without a map pin keep their set times. The sights and activities
+between two of those trade places, inside the same stretch of time and with the
+same gaps. Stops with no time are ordered after the timed ones. If nothing
+comes before a group, its first stop stays first. "Undo" puts the old order and
+times back.
 
 ## Scripts
 
@@ -108,6 +146,8 @@ time keep their time order; only untimed stops move.
   - Editing the trip's dates keeps day numbers: a new start date moves every
     day and its stops, a longer trip gets empty days at the end, and a shorter
     one loses its last days (after a warning if they have a title or stops)
+- **Trip** has an owner (`User`), members with a role (`TripMember`) and invite
+  links (`TripInvite`)
 - **Trip** also stores the destination's latitude and longitude
 - **Activity**: time, title, location, notes, category and an optional map
   pin (latitude, longitude), belonging to a day
