@@ -1,5 +1,6 @@
 import { getViewer, visibleTrips } from "@/lib/access";
 import type { OfflineCopy } from "@/lib/offline";
+import { tripCosts, tripPeople } from "@/lib/people";
 import { prisma } from "@/lib/prisma";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -31,5 +32,18 @@ export async function GET() {
       },
     },
   });
-  return Response.json({ savedAt: new Date(), trips } satisfies OfflineCopy, { headers });
+  if (viewer.kind === "open") {
+    return Response.json({ savedAt: new Date(), trips } satisfies OfflineCopy, { headers });
+  }
+  const copy: OfflineCopy = {
+    savedAt: new Date(),
+    viewerId: viewer.user.id,
+    trips: await Promise.all(
+      trips.map(async (trip) => ({
+        ...trip,
+        ...(await tripCosts(trip.id, await tripPeople(trip.id))),
+      }))
+    ),
+  };
+  return Response.json(copy, { headers });
 }

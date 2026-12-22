@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Undo2, UserRound } from "lucide-react";
 
 import {
   addTripItem,
   deleteTripItem,
   restoreTripItem,
+  setTripItemAssignee,
   setTripItemDone,
   updateTripItem,
   type FormState,
@@ -46,24 +47,31 @@ const COPY: Record<
   },
 };
 
+type Person = { id: string; name: string };
+
 /** One list of things to tick off before the trip: bookings, or packing. */
 export function TripChecklist({
   tripId,
   list,
   items,
+  people = [],
+  viewerId,
 }: {
   tripId: string;
   list: TripItemList;
   items: TripItem[];
+  /** Everyone on the trip. Empty while the site has no accounts. */
+  people?: Person[];
+  viewerId?: string | null;
 }) {
   const copy = COPY[list];
   const canEdit = useCanEdit();
   const [visible, update] = useOptimistic(
     items,
-    (all, change: { remove: string } | { id: string; done: boolean }) =>
+    (all, change: { remove: string } | ({ id: string } & Partial<Pick<TripItem, "done" | "assigneeId">>)) =>
       "remove" in change
         ? all.filter((i) => i.id !== change.remove)
-        : all.map((i) => (i.id === change.id ? { ...i, done: change.done } : i))
+        : all.map((i) => (i.id === change.id ? { ...i, ...change } : i))
   );
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -119,32 +127,47 @@ export function TripChecklist({
               </li>
             ) : (
               <li key={item.id} className="flex items-start gap-1 py-1">
-                <label
-                  className={`flex min-w-0 flex-1 items-start gap-3 py-1.5 ${canEdit ? "cursor-pointer" : ""}`}
-                >
-                  <input
-                    type="checkbox"
-                    checked={item.done}
-                    disabled={!canEdit}
-                    onChange={(e) => {
-                      const done = e.target.checked;
-                      run({ id: item.id, done }, () => setTripItemDone(tripId, item.id, done));
-                    }}
-                    className="accent-ink mt-0.5 size-4 shrink-0"
-                  />
-                  <span className="min-w-0 text-sm">
-                    <span
-                      className={
-                        item.done ? "text-muted-foreground line-through" : "font-medium"
-                      }
-                    >
-                      {item.title}
+                <div className="min-w-0 flex-1">
+                  <label
+                    className={`flex items-start gap-3 py-1.5 ${canEdit ? "cursor-pointer" : ""}`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={item.done}
+                      disabled={!canEdit}
+                      onChange={(e) => {
+                        const done = e.target.checked;
+                        run({ id: item.id, done }, () => setTripItemDone(tripId, item.id, done));
+                      }}
+                      className="accent-ink mt-0.5 size-4 shrink-0"
+                    />
+                    <span className="min-w-0 text-sm">
+                      <span
+                        className={
+                          item.done ? "text-muted-foreground line-through" : "font-medium"
+                        }
+                      >
+                        {item.title}
+                      </span>
+                      {item.details && (
+                        <span className="text-muted-foreground block">{item.details}</span>
+                      )}
                     </span>
-                    {item.details && (
-                      <span className="text-muted-foreground block">{item.details}</span>
-                    )}
-                  </span>
-                </label>
+                  </label>
+                  {people.length > 0 && (canEdit || item.assigneeId) && (
+                    <Assignee
+                      item={item}
+                      people={people}
+                      viewerId={viewerId}
+                      canEdit={canEdit}
+                      onChange={(assigneeId) =>
+                        run({ id: item.id, assigneeId }, () =>
+                          setTripItemAssignee(tripId, item.id, assigneeId)
+                        )
+                      }
+                    />
+                  )}
+                </div>
                 {canEdit && (
                   <>
                     <Button
@@ -188,7 +211,7 @@ export function TripChecklist({
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const { id, title, details, done, position } = removed;
+                  const { id, title, details, done, position, assigneeId } = removed;
                   run(null, async () => {
                     const err = await restoreTripItem(tripId, {
                       id,
@@ -197,6 +220,7 @@ export function TripChecklist({
                       details,
                       done,
                       position,
+                      assigneeId,
                     });
                     setRemoved(null);
                     return err;
@@ -227,6 +251,53 @@ export function TripChecklist({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Who takes care of an item. The whole pill opens the list of people. */
+function Assignee({
+  item,
+  people,
+  viewerId,
+  canEdit,
+  onChange,
+}: {
+  item: TripItem;
+  people: Person[];
+  viewerId?: string | null;
+  canEdit: boolean;
+  onChange: (userId: string | null) => void;
+}) {
+  const person = people.find((p) => p.id === item.assigneeId);
+  const label = (
+    <>
+      <UserRound className="size-3.5 shrink-0" aria-hidden />
+      <span className={person ? "text-foreground truncate font-medium" : ""}>
+        {person ? (person.id === viewerId ? "You" : person.name) : "Assign"}
+      </span>
+    </>
+  );
+  const box = "text-muted-foreground mb-1 ml-5 flex h-7 w-fit max-w-full items-center gap-1 px-2 text-sm";
+  if (!canEdit) return person ? <span className={box}>{label}</span> : null;
+  return (
+    <label
+      className={`hover:bg-muted has-focus-visible:ring-ring/50 relative cursor-pointer rounded-md has-focus-visible:ring-[3px] ${box}`}
+    >
+      {label}
+      <span className="sr-only">Who takes care of {item.title}</span>
+      <select
+        className="absolute inset-0 cursor-pointer opacity-0"
+        value={person?.id ?? ""}
+        onChange={(e) => onChange(e.target.value || null)}
+      >
+        <option value="">Nobody yet</option>
+        {people.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.id === viewerId ? `${p.name} (you)` : p.name}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

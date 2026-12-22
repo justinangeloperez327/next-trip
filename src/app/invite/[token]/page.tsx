@@ -94,7 +94,7 @@ async function Invite({ params }: Pick<PageProps<"/invite/[token]">, "params">) 
             You&apos;re signed in as {viewer.user.email}.{" "}
             {invite.role === "EDITOR"
               ? "You'll be able to change the plan."
-              : "You'll be able to see the plan but not change it."}
+              : "You'll be able to see the plan, vote and comment, but not change it."}
           </p>
         </form>
       ) : (

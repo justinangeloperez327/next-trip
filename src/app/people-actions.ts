@@ -72,6 +72,10 @@ export async function removeMember(tripId: string, userId: string): Promise<stri
   await prisma.$transaction([
     prisma.tripMember.deleteMany({ where: { tripId, userId: parsed.data } }),
     prisma.tripInvite.deleteMany({ where: { tripId } }),
+    prisma.tripItem.updateMany({
+      where: { tripId, assigneeId: parsed.data },
+      data: { assigneeId: null },
+    }),
   ]);
   revalidatePath(`/trips/${tripId}`);
   return null;

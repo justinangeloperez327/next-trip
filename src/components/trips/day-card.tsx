@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { formatDay } from "@/lib/dates";
+import type { StopFeedback } from "@/lib/feedback";
 import type { DayOption } from "./activity-fields";
 import { ActivityList } from "./activity-list";
 import { AddActivityForm } from "./add-activity-form";
@@ -26,6 +27,7 @@ export function DayCard({
   days,
   near,
   canEdit,
+  feedback,
   offline = false,
 }: {
   tripId: string;
@@ -33,6 +35,7 @@ export function DayCard({
   days: DayOption[];
   near?: { lat: number; lng: number } | null;
   canEdit: boolean;
+  feedback?: Record<string, StopFeedback> | null;
   /** Leaves out the link to the map, which needs a connection. */
   offline?: boolean;
 }) {
@@ -61,7 +64,13 @@ export function DayCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <TimeBreakdown activities={day.activities} />
-        <ActivityList tripId={tripId} activities={day.activities} days={days} near={near} />
+        <ActivityList
+          tripId={tripId}
+          activities={day.activities}
+          days={days}
+          near={near}
+          feedback={feedback}
+        />
         {canEdit && (
           <>
             <Separator />

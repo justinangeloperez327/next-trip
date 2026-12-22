@@ -36,7 +36,7 @@ everyone else gets a "not found" page.
 | --- | --- |
 | Owner | Everything, including inviting people and deleting the trip |
 | Can edit | Change the plan, bookings, packing and shared costs |
-| View only | See the trip |
+| View only | See the trip, vote and comment on stops |
 
 The owner makes an invite link for a role on the trip page and sends it
 themselves; the app sends no email. A link works for 14 days, for anyone who has
@@ -74,7 +74,7 @@ it when a page can't be reached.
   that failed. It never stores trips or signed-in pages.
 - It runs in production builds only: `pnpm build && pnpm start`.
 
-A trip's maps, routes, suggestions and people aren't in the copy. To add
+A trip's maps, routes, suggestions, votes and comments aren't in the copy. To add
 something new to it, add it to the query in `src/app/api/offline/route.ts` and
 to `src/components/offline/offline-view.tsx`.
 
@@ -171,5 +171,7 @@ times back.
 - **Trip** also stores the destination's latitude and longitude
 - **Activity**: time, title, location, notes, category and an optional map
   pin (latitude, longitude), belonging to a day
-- **TripItem**: a booking or packing item with details and a done tick,
-  belonging to a trip
+- **TripItem**: a booking or packing item with details, a done tick and the
+  person taking care of it, belonging to a trip
+- **StopVote**, **StopComment**: feedback on an activity. They hold its id without a
+  foreign key, so undoing a removed stop brings them back

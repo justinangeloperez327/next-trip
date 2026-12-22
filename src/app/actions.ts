@@ -11,6 +11,7 @@ import { geocodeDestination } from "@/lib/geo/geocode";
 import { travelTimes } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
 import { getViewer, signInPath, tripDenied } from "@/lib/access";
+import { tripPeople } from "@/lib/people";
 import { prisma } from "@/lib/prisma";
 import { canReorder, planOrder } from "@/lib/stop-order";
 
@@ -581,6 +582,26 @@ export async function setTripItemDone(
   return null;
 }
 
+/** Picks who takes care of an item, or nobody. Returns an error message, or null when saved. */
+export async function setTripItemAssignee(
+  tripId: string,
+  itemId: string,
+  userId: string | null
+): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
+  if (userId !== null && !(await tripPeople(tripId)).some((p) => p.id === userId)) {
+    return "That person is no longer on this trip. Reload the page.";
+  }
+  const { count } = await prisma.tripItem.updateMany({
+    where: { id: itemId, tripId },
+    data: { assigneeId: userId },
+  });
+  if (count === 0) return "That item no longer exists. Reload the page.";
+  revalidateTrip(tripId);
+  return null;
+}
+
 /** Removes an item. Returns an error message, or null when it's gone. */
 export async function deleteTripItem(tripId: string, itemId: string): Promise<string | null> {
   const denied = await tripDenied(tripId, "editor");
@@ -597,6 +618,7 @@ const restoreItemSchema = z.object({
   details: z.string().max(2000).nullable(),
   done: z.boolean(),
   position: z.number().int(),
+  assigneeId: z.string().max(200).nullable(),
 });
 
 /** Puts back an item removed a moment ago, in the same place. */
@@ -608,10 +630,16 @@ export async function restoreTripItem(
   if (denied) return denied;
   const parsed = restoreItemSchema.safeParse(item);
   if (!parsed.success) return "Couldn't put that item back.";
+  const { assigneeId, ...data } = parsed.data;
+  const people = assigneeId ? await tripPeople(tripId) : [];
   await prisma.tripItem.upsert({
     where: { id: parsed.data.id },
     update: {},
-    create: { ...parsed.data, tripId },
+    create: {
+      ...data,
+      tripId,
+      assigneeId: people.some((p) => p.id === assigneeId) ? assigneeId : null,
+    },
   });
   revalidateTrip(tripId);
   return null;

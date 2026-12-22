@@ -13,11 +13,13 @@ import {
   formatMinutesShort,
 } from "@/lib/categories";
 import { directionsUrl } from "@/lib/geo/directions";
+import type { StopFeedback as Feedback } from "@/lib/feedback";
 import type { LatLng } from "@/lib/geo/types";
 import { SAVE_FAILED, trySave } from "@/lib/save";
 import type { DayOption } from "./activity-fields";
 import { CategoryBadge } from "./category-badge";
 import { EditActivityForm } from "./edit-activity-form";
+import { StopFeedback } from "./stop-feedback";
 import { StopIcon } from "./stop-icon";
 import { useCanEdit } from "./trip-access";
 
@@ -29,6 +31,7 @@ export function ActivityList({
   days,
   near,
   dayPage = false,
+  feedback,
 }: {
   tripId: string;
   activities: Activity[];
@@ -37,6 +40,8 @@ export function ActivityList({
   near?: LatLng | null;
   /** On the day page: numbers stops like the map's pins and adds directions. */
   dayPage?: boolean;
+  /** Votes and comments by stop id. Left out while there are no accounts, and offline. */
+  feedback?: Record<string, Feedback> | null;
 }) {
   const canEdit = useCanEdit();
   const [visible, update] = useOptimistic(
@@ -202,6 +207,14 @@ export function ActivityList({
                       <span className="sr-only">to {activity.title}, opens Google Maps</span>
                     </a>
                   </Button>
+                )}
+                {feedback && (
+                  <StopFeedback
+                    tripId={tripId}
+                    activityId={activity.id}
+                    title={activity.title}
+                    feedback={feedback[activity.id]}
+                  />
                 )}
               </div>
               {canEdit && (

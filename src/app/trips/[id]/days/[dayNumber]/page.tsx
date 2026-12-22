@@ -11,8 +11,9 @@ import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TripAccessProvider } from "@/components/trips/trip-access";
 import { Button } from "@/components/ui/button";
-import { requireTripPage, visibleTripTitle } from "@/lib/access";
+import { requireTripPage, visibleTripTitle, type TripPageAccess } from "@/lib/access";
 import { formatDay } from "@/lib/dates";
+import { tripFeedback } from "@/lib/feedback";
 import { dayArea, defaultTravelMode } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { formatDistance, formatDuration, getRoute } from "@/lib/geo/routing";
@@ -40,11 +41,16 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
   const [{ id, dayNumber: raw }, query] = await Promise.all([params, searchParams]);
   const dayNumber = Number(raw);
   if (!Number.isInteger(dayNumber)) notFound();
-  const { access } = await requireTripPage(id, `/trips/${id}/days/${dayNumber}`);
-  const canEdit = access !== "viewer";
+  const { viewer, access } = await requireTripPage(id, `/trips/${id}/days/${dayNumber}`);
   return (
-    <TripAccessProvider canEdit={canEdit}>
-      <DayPlan id={id} dayNumber={dayNumber} modeParam={query.mode} canEdit={canEdit} />
+    <TripAccessProvider canEdit={access !== "viewer"}>
+      <DayPlan
+        id={id}
+        dayNumber={dayNumber}
+        modeParam={query.mode}
+        viewer={viewer}
+        access={access}
+      />
     </TripAccessProvider>
   );
 }
@@ -53,13 +59,14 @@ async function DayPlan({
   id,
   dayNumber,
   modeParam,
-  canEdit,
+  viewer,
+  access,
 }: {
   id: string;
   dayNumber: number;
   modeParam: string | string[] | undefined;
-  canEdit: boolean;
-}) {
+} & TripPageAccess) {
+  const canEdit = access !== "viewer";
 
   const trip = await prisma.trip.findUnique({
     where: { id },
@@ -72,6 +79,7 @@ async function DayPlan({
   });
   const day = trip?.days.find((d) => d.dayNumber === dayNumber);
   if (!trip || !day) notFound();
+  const feedback = await tripFeedback(trip.id, viewer, access === "owner");
   const prev = trip.days.find((d) => d.dayNumber === dayNumber - 1);
   const next = trip.days.find((d) => d.dayNumber === dayNumber + 1);
 
@@ -196,6 +204,7 @@ async function DayPlan({
           }))}
           near={area}
           dayPage
+          feedback={feedback}
         />
         {unmapped > 0 && (
           <p className="text-muted-foreground text-sm">

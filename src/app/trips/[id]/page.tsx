@@ -29,6 +29,7 @@ import {
   plural,
   toDateInput,
 } from "@/lib/dates";
+import { tripFeedback } from "@/lib/feedback";
 import { dayArea } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { tripCosts, tripPeople, type TripPerson } from "@/lib/people";
@@ -108,6 +109,10 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
   const people = viewerId ? await tripPeople(trip.id) : [];
   const shared = viewerId ? await tripCosts(trip.id, people) : null;
 
+  const feedback = await tripFeedback(trip.id, viewer, access === "owner");
+  // Only names go to the browser; email addresses are for the owner.
+  const assignable = people.map(({ id, name }) => ({ id, name }));
+
   const bookings = trip.items.filter((i) => i.list === "BOOKING");
   const packing = trip.items.filter((i) => i.list === "PACKING");
 
@@ -166,6 +171,7 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
           days={dayOptions}
           near={dayArea(trip.days, day.dayNumber, center)}
           canEdit={canEdit}
+          feedback={feedback}
         />
       ),
     })),
@@ -190,8 +196,20 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
             </p>
           </div>
           <div className="grid items-start gap-4 md:grid-cols-2">
-            <TripChecklist tripId={trip.id} list="BOOKING" items={bookings} />
-            <TripChecklist tripId={trip.id} list="PACKING" items={packing} />
+            <TripChecklist
+              tripId={trip.id}
+              list="BOOKING"
+              items={bookings}
+              people={assignable}
+              viewerId={viewerId}
+            />
+            <TripChecklist
+              tripId={trip.id}
+              list="PACKING"
+              items={packing}
+              people={assignable}
+              viewerId={viewerId}
+            />
           </div>
         </section>
       ),

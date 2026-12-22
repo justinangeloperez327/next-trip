@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, CalendarDays, ListChecks, Map as MapIcon, MapPin, WifiOff } from "lucide-react";
+import { ArrowLeft, CalendarDays, ListChecks, Map as MapIcon, MapPin, Wallet, WifiOff } from "lucide-react";
 
 import { ActivityList } from "@/components/trips/activity-list";
 import { DayCard } from "@/components/trips/day-card";
@@ -9,6 +9,7 @@ import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TodayLink } from "@/components/trips/today-link";
 import { TripAccessProvider } from "@/components/trips/trip-access";
 import { TripChecklist } from "@/components/trips/trip-checklist";
+import { TripCosts } from "@/components/trips/trip-costs";
 import { TripTabs, type TripTab } from "@/components/trips/trip-tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -60,19 +61,27 @@ export function OfflineView() {
       </div>
       {copy && (
         <TripAccessProvider canEdit={false}>
-          <SavedPage path={path} trips={copy.trips} />
+          <SavedPage path={path} trips={copy.trips} viewerId={copy.viewerId} />
         </TripAccessProvider>
       )}
     </div>
   );
 }
 
-function SavedPage({ path, trips }: { path: string; trips: OfflineTrip[] }) {
+function SavedPage({
+  path,
+  trips,
+  viewerId,
+}: {
+  path: string;
+  trips: OfflineTrip[];
+  viewerId?: string;
+}) {
   const [, tripId, dayNumber] = path.match(/^\/trips\/([^/]+)(?:\/days\/(\d+))?\/?$/) ?? [];
   const trip = trips.find((t) => t.id === tripId);
   const day = trip?.days.find((d) => d.dayNumber === Number(dayNumber));
   if (trip && day) return <SavedDay trip={trip} day={day} />;
-  if (trip) return <SavedTrip trip={trip} />;
+  if (trip) return <SavedTrip trip={trip} viewerId={viewerId} />;
   return (
     <SavedTripList
       trips={trips}
@@ -146,7 +155,9 @@ function SavedTripList({ trips, note }: { trips: OfflineTrip[]; note?: string })
   );
 }
 
-function SavedTrip({ trip }: { trip: OfflineTrip }) {
+function SavedTrip({ trip, viewerId }: { trip: OfflineTrip; viewerId?: string }) {
+  const { costs = [], people = [] } = trip;
+  const onTrip = people.filter((p) => p.onTrip);
   const bookings = trip.items.filter((i) => i.list === "BOOKING");
   const packing = trip.items.filter((i) => i.list === "PACKING");
   const tabs: TripTab[] = [
@@ -191,11 +202,22 @@ function SavedTrip({ trip }: { trip: OfflineTrip }) {
           : `${bookings.filter((i) => i.done).length} of ${bookings.length} booked`,
       panel: (
         <div className="grid items-start gap-4 md:grid-cols-2">
-          <TripChecklist tripId={trip.id} list="BOOKING" items={bookings} />
-          <TripChecklist tripId={trip.id} list="PACKING" items={packing} />
+          <TripChecklist tripId={trip.id} list="BOOKING" items={bookings} people={onTrip} viewerId={viewerId} />
+          <TripChecklist tripId={trip.id} list="PACKING" items={packing} people={onTrip} viewerId={viewerId} />
         </div>
       ),
     },
+    ...(viewerId && costs.length > 0
+      ? [
+          {
+            id: "costs",
+            label: "Costs",
+            marker: <Wallet className="size-3.5" aria-hidden />,
+            detail: plural(costs.filter((c) => !c.isPayment).length, "cost"),
+            panel: <TripCosts tripId={trip.id} viewerId={viewerId} costs={costs} people={people} />,
+          },
+        ]
+      : []),
   ];
 
   return (

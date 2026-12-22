@@ -1,4 +1,5 @@
 import type { Activity, Day, Trip, TripItem } from "@/generated/prisma/client";
+import type { CostPerson, TripCost } from "@/lib/people";
 
 // The view-only copy of a person's trips kept on their device. There is one
 // copy, for whoever is signed in. It is deleted when they sign out, and when
@@ -10,9 +11,12 @@ export type OfflineTrip = Pick<
 > & {
   items: TripItem[];
   days: (Day & { activities: Activity[] })[];
+  // Missing in copies saved before these existed, and without accounts.
+  people?: CostPerson[];
+  costs?: TripCost[];
 };
 
-export type OfflineCopy = { savedAt: Date; trips: OfflineTrip[] };
+export type OfflineCopy = { savedAt: Date; viewerId?: string; trips: OfflineTrip[] };
 
 const CACHE = "next-trip-trips";
 const URL = "/api/offline";
