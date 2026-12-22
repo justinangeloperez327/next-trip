@@ -11,25 +11,26 @@ import { DestinationGuide } from "@/components/trips/destination-guide";
 import { Suggestions } from "@/components/trips/suggestions";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TodayLink } from "@/components/trips/today-link";
+import { TripAccessProvider } from "@/components/trips/trip-access";
 import { TripChecklist } from "@/components/trips/trip-checklist";
 import { TripDetails } from "@/components/trips/trip-details";
+import { TripPeople, type InviteLink } from "@/components/trips/trip-people";
 import { TripTabs, type TripTab } from "@/components/trips/trip-tabs";
 import { Button } from "@/components/ui/button";
+import { requireTripPage, visibleTripTitle, type TripPageAccess } from "@/lib/access";
+import { authConfig } from "@/lib/auth";
 import { dayColor } from "@/lib/day-colors";
-import { daysBetweenInclusive, formatDay, formatRange, toDateInput } from "@/lib/dates";
+import { daysBetweenInclusive, formatDate, formatDay, formatRange, toDateInput } from "@/lib/dates";
 import { dayArea } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
+import { tripPeople } from "@/lib/people";
 import { prisma } from "@/lib/prisma";
 
 export async function generateMetadata({
   params,
 }: PageProps<"/trips/[id]">): Promise<Metadata> {
   const { id } = await params;
-  const trip = await prisma.trip.findUnique({
-    where: { id },
-    select: { title: true },
-  });
-  return { title: trip?.title ?? "Trip" };
+  return { title: (await visibleTripTitle(id)) ?? "Trip" };
 }
 
 export default function TripPage({ params }: PageProps<"/trips/[id]">) {
@@ -50,6 +51,16 @@ export default function TripPage({ params }: PageProps<"/trips/[id]">) {
 
 async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
   const { id } = await params;
+  const { viewer, access } = await requireTripPage(id, `/trips/${id}`);
+  return (
+    <TripAccessProvider canEdit={access !== "viewer"}>
+      <TripPlan id={id} viewer={viewer} access={access} />
+    </TripAccessProvider>
+  );
+}
+
+async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess) {
+  const canEdit = access !== "viewer";
   const trip = await prisma.trip.findUnique({
     where: { id },
     include: {
@@ -107,6 +118,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
           day={day}
           days={dayOptions}
           near={dayArea(trip.days, day.dayNumber, center)}
+          canEdit={canEdit}
         />
       ),
     })),
@@ -125,8 +137,9 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
               Before you go
             </h2>
             <p className="text-muted-foreground text-sm">
-              Anyone with the link can see this page, so leave out booking references and passport
-              numbers.
+              {viewer.kind === "open"
+                ? "Anyone with the link can see this page, so leave out booking references and passport numbers."
+                : "Only the people on this trip can see this page."}
             </p>
           </div>
           <div className="grid items-start gap-4 md:grid-cols-2">
@@ -148,8 +161,8 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
               Places to visit
             </h2>
             <p className="text-muted-foreground text-sm">
-              Popular spots near {trip.destination}. Add one to a day and it shows up on that
-              day&apos;s map.
+              Popular spots near {trip.destination}.
+              {canEdit && " Add one to a day and it shows up on that day’s map."}
             </p>
           </div>
           <Suspense fallback={<SuggestionsSkeleton />}>
@@ -195,18 +208,23 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
               </span>
             </div>
           </TripDetails>
+          {viewer.kind === "user" && (
+            <People tripId={trip.id} viewerId={viewer.user.id} isOwner={access === "owner"} />
+          )}
           <TimeBreakdown
             activities={trip.days.flatMap((d) => d.activities)}
             heading="Whole trip"
             className="max-w-xl pt-2"
           />
         </div>
-        <DeleteTripButton
-          tripId={trip.id}
-          tripTitle={trip.title}
-          dayCount={trip.days.length}
-          activityCount={trip.days.reduce((n, d) => n + d.activities.length, 0)}
-        />
+        {access === "owner" && (
+          <DeleteTripButton
+            tripId={trip.id}
+            tripTitle={trip.title}
+            dayCount={trip.days.length}
+            activityCount={trip.days.reduce((n, d) => n + d.activities.length, 0)}
+          />
+        )}
       </div>
 
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
@@ -223,6 +241,37 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
       <TripTabs tabs={tabs} />
     </div>
   );
+}
+
+async function People({
+  tripId,
+  viewerId,
+  isOwner,
+}: {
+  tripId: string;
+  viewerId: string;
+  isOwner: boolean;
+}) {
+  const people = await tripPeople(tripId);
+  if (!isOwner) {
+    // Email addresses are for the owner only.
+    return (
+      <TripPeople
+        tripId={tripId}
+        viewerId={viewerId}
+        people={people.map(({ id, name, role }) => ({ id, name, role }))}
+      />
+    );
+  }
+  const links = await prisma.tripInvite.findMany({
+    where: { tripId, expiresAt: { gt: new Date() } },
+  });
+  const invites: InviteLink[] = links.map((link) => ({
+    role: link.role,
+    url: `${authConfig()?.baseUrl ?? ""}/invite/${link.token}`,
+    expires: formatDate(link.expiresAt),
+  }));
+  return <TripPeople tripId={tripId} viewerId={viewerId} people={people} invites={invites} />;
 }
 
 function ItinerarySkeleton() {

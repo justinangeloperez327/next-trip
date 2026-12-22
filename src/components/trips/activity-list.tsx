@@ -18,6 +18,7 @@ import type { DayOption } from "./activity-fields";
 import { CategoryBadge } from "./category-badge";
 import { EditActivityForm } from "./edit-activity-form";
 import { StopIcon } from "./stop-icon";
+import { useCanEdit } from "./trip-access";
 
 const UNDO_MS = 8000;
 
@@ -36,6 +37,7 @@ export function ActivityList({
   /** On the day page: numbers stops like the map's pins and adds directions. */
   dayPage?: boolean;
 }) {
+  const canEdit = useCanEdit();
   const [visible, update] = useOptimistic(
     activities,
     (list, change: { remove: string } | { id: string; minutes: number }) =>
@@ -71,8 +73,9 @@ export function ActivityList({
     setError(null);
     startTransition(async () => {
       update({ remove: activity.id });
-      const id = await deleteActivity(tripId, activity.id);
-      if (id) setRemoved(activity);
+      const err = await deleteActivity(tripId, activity.id);
+      if (err) setError(err);
+      else setRemoved(activity);
     });
   }
 
@@ -97,7 +100,7 @@ export function ActivityList({
     <div className="space-y-3">
       {visible.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          Nothing planned yet. Add the first stop below.
+          {canEdit ? "Nothing planned yet. Add the first stop below." : "Nothing planned yet."}
         </p>
       ) : (
         <ul className="space-y-3">
@@ -148,10 +151,22 @@ export function ActivityList({
                       </span>
                     </span>
                   )}
-                  <DurationPicker
-                    activity={activity}
-                    onChange={(m) => changeDuration(activity, m)}
-                  />
+                  {canEdit ? (
+                    <DurationPicker
+                      activity={activity}
+                      onChange={(m) => changeDuration(activity, m)}
+                    />
+                  ) : (
+                    activity.durationMinutes && (
+                      <span className="text-muted-foreground flex h-8 items-center gap-1 px-2 text-sm tabular-nums">
+                        <Timer className="size-3.5" aria-hidden />
+                        <span className="sr-only">Time needed:</span>
+                        <span className="text-foreground font-medium">
+                          {formatMinutesShort(activity.durationMinutes)}
+                        </span>
+                      </span>
+                    )
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium">{activity.title}</span>
@@ -179,31 +194,33 @@ export function ActivityList({
                   </Button>
                 )}
               </div>
-              <div className="flex shrink-0 max-sm:flex-col">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Edit ${activity.title}`}
-                  title="Edit"
-                  onClick={() => {
-                    setNotice(null);
-                    setEditing(activity.id);
-                  }}
-                >
-                  <Pencil aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${activity.title}`}
-                  title="Remove"
-                  onClick={() => remove(activity)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </div>
+              {canEdit && (
+                <div className="flex shrink-0 max-sm:flex-col">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Edit ${activity.title}`}
+                    title="Edit"
+                    onClick={() => {
+                      setNotice(null);
+                      setEditing(activity.id);
+                    }}
+                  >
+                    <Pencil aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${activity.title}`}
+                    title="Remove"
+                    onClick={() => remove(activity)}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </div>
+              )}
             </li>
             );
           })}

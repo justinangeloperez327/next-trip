@@ -10,6 +10,7 @@ import { addDays, daysBetweenInclusive, parseDateInput, toDateInput } from "@/li
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { optimizeStopOrder } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
+import { getViewer, signInPath, tripDenied } from "@/lib/access";
 import { prisma } from "@/lib/prisma";
 
 const MAX_TRIP_DAYS = 60;
@@ -80,6 +81,9 @@ export async function createTrip(
   _prev: FormState,
   formData: FormData
 ): Promise<FormState> {
+  const viewer = await getViewer();
+  if (viewer.kind === "signed-out") redirect(signInPath("/trips/new"));
+
   const values = formValues(formData);
   const parsed = tripSchema.safeParse(values);
   if (!parsed.success) {
@@ -103,6 +107,7 @@ export async function createTrip(
       longitude: center?.lng ?? null,
       startDate,
       endDate,
+      ownerId: viewer.kind === "user" ? viewer.user.id : null,
       days: {
         create: Array.from({ length: dayCount }, (_, i) => ({
           dayNumber: i + 1,
@@ -123,6 +128,9 @@ export async function createTrip(
  * when any of them has a title or stops.
  */
 export async function updateTrip(tripId: string, formData: FormData): Promise<FormState> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { error: denied };
+
   const values = formValues(formData);
   const parsed = tripSchema.omit({ destination: true }).safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
@@ -173,7 +181,10 @@ export async function updateTrip(tripId: string, formData: FormData): Promise<Fo
   return result;
 }
 
-export async function deleteTrip(tripId: string) {
+/** Returns why the trip couldn't be deleted. On success it leaves for the trip list. */
+export async function deleteTrip(tripId: string): Promise<string> {
+  const denied = await tripDenied(tripId, "owner");
+  if (denied) return denied;
   await prisma.trip.delete({ where: { id: tripId } });
   revalidatePath("/");
   redirect("/");
@@ -232,6 +243,9 @@ export async function addActivity(
   formData: FormData
 ): Promise<FormState> {
   const values = formValues(formData);
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { values, error: denied };
+
   const parsed = activitySchema.safeParse(values);
   if (!parsed.success) {
     return { values, fieldErrors: z.flattenError(parsed.error).fieldErrors };
@@ -263,6 +277,9 @@ export async function updateActivity(
   activityId: string,
   formData: FormData
 ): Promise<FormState> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { error: denied };
+
   const parsed = activitySchema.safeParse(formValues(formData));
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
 
@@ -296,16 +313,18 @@ export async function updateActivity(
   };
 }
 
-/** Removes an activity and returns its id so the page can offer an undo. */
+/** Removes an activity. Returns an error message, or null when it's gone. */
 export async function deleteActivity(tripId: string, activityId: string): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
   const activity = await prisma.activity.findFirst({
     where: { id: activityId, day: { tripId } },
     select: { id: true },
   });
-  if (!activity) return null;
+  if (!activity) return "That stop no longer exists. Reload the page.";
   await prisma.activity.delete({ where: { id: activity.id } });
   revalidateTrip(tripId);
-  return activity.id;
+  return null;
 }
 
 /** Puts back an activity removed a moment ago, with its original id and order. */
@@ -325,6 +344,8 @@ export async function restoreActivity(
     durationMinutes: number | null;
   }
 ): Promise<FormState> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { error: denied };
   const day = await prisma.day.findFirst({ where: { id: activity.dayId, tripId }, select: { id: true } });
   if (!day) return { error: "That day no longer exists. Reload the page." };
   const parsed = activitySchema.safeParse({
@@ -353,6 +374,8 @@ export async function setActivityDuration(
   activityId: string,
   minutes: number
 ): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
   if (!Number.isInteger(minutes) || minutes <= 0 || minutes > MAX_MINUTES) {
     return "Pick how long this takes.";
   }
@@ -365,13 +388,21 @@ export async function setActivityDuration(
   return null;
 }
 
-export async function renameDay(tripId: string, dayId: string, formData: FormData) {
+/** Names a day. Returns an error message, or null when saved. */
+export async function renameDay(
+  tripId: string,
+  dayId: string,
+  formData: FormData
+): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
   const title = String(formData.get("title") ?? "").trim().slice(0, 120);
   await prisma.day.updateMany({
     where: { id: dayId, tripId },
     data: { title: title === "" ? null : title },
   });
   revalidateTrip(tripId);
+  return null;
 }
 
 /** Adds a suggested place (from OpenTripMap/Overpass) to the chosen day. */
@@ -396,6 +427,8 @@ export async function optimizeDay(
   dayId: string,
   mode: TravelMode
 ): Promise<FormState> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { error: denied };
   const day = await prisma.day.findFirst({
     where: { id: dayId, tripId },
     include: { activities: { orderBy: [{ time: "asc" }, { position: "asc" }] } },
@@ -447,12 +480,12 @@ export async function addTripItem(
   list: TripItemList,
   formData: FormData
 ): Promise<FormState> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { error: denied };
   const parsed = itemSchema
     .extend({ list: z.enum(TripItemList) })
     .safeParse({ ...formValues(formData), list });
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const trip = await prisma.trip.findUnique({ where: { id: tripId }, select: { id: true } });
-  if (!trip) return { error: "That trip no longer exists. Reload the page." };
   const last = await prisma.tripItem.findFirst({
     where: { tripId, list: parsed.data.list },
     orderBy: { position: "desc" },
@@ -470,6 +503,8 @@ export async function updateTripItem(
   itemId: string,
   formData: FormData
 ): Promise<FormState> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return { error: denied };
   const parsed = itemSchema.safeParse(formValues(formData));
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   const { count } = await prisma.tripItem.updateMany({
@@ -487,6 +522,8 @@ export async function setTripItemDone(
   itemId: string,
   done: boolean
 ): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
   const { count } = await prisma.tripItem.updateMany({
     where: { id: itemId, tripId },
     data: { done: done === true },
@@ -496,9 +533,13 @@ export async function setTripItemDone(
   return null;
 }
 
-export async function deleteTripItem(tripId: string, itemId: string): Promise<void> {
+/** Removes an item. Returns an error message, or null when it's gone. */
+export async function deleteTripItem(tripId: string, itemId: string): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
   await prisma.tripItem.deleteMany({ where: { id: itemId, tripId } });
   revalidateTrip(tripId);
+  return null;
 }
 
 const restoreItemSchema = z.object({
@@ -515,9 +556,10 @@ export async function restoreTripItem(
   tripId: string,
   item: z.infer<typeof restoreItemSchema>
 ): Promise<string | null> {
+  const denied = await tripDenied(tripId, "editor");
+  if (denied) return denied;
   const parsed = restoreItemSchema.safeParse(item);
-  const trip = await prisma.trip.findUnique({ where: { id: tripId }, select: { id: true } });
-  if (!parsed.success || !trip) return "Couldn't put that item back.";
+  if (!parsed.success) return "Couldn't put that item back.";
   await prisma.tripItem.upsert({
     where: { id: parsed.data.id },
     update: {},

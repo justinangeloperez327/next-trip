@@ -40,6 +40,10 @@ export function formatDay(date: Date): string {
   return longFormat.format(date);
 }
 
+export function formatDate(date: Date): string {
+  return shortFormat.format(date);
+}
+
 export function formatRange(start: Date, end: Date): string {
   return `${shortFormat.format(start)} – ${shortFormat.format(end)}`;
 }

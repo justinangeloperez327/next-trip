@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import type { LatLng } from "@/lib/geo/types";
 import { ActivityFields } from "./activity-fields";
 import { useSaveForm } from "./use-save-form";
+import { useCanEdit } from "./trip-access";
 
 export function AddActivityForm({
   tripId,
@@ -18,11 +19,14 @@ export function AddActivityForm({
   dayId: string;
   near?: LatLng | null;
 }) {
+  const canEdit = useCanEdit();
   const [open, setOpen] = useState(false);
   const { state, pending, onSubmit } = useSaveForm(
     (formData) => addActivity(tripId, {}, formData),
     () => {}
   );
+
+  if (!canEdit) return null;
 
   if (!open) {
     return (

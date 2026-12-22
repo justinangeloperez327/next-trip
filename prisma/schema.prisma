@@ -11,21 +11,28 @@ datasource db {
 }
 
 model Trip {
-  id          String   @id @default(cuid())
+  id          String       @id @default(cuid())
   title       String
   destination String
-  startDate   DateTime @db.Date
-  endDate     DateTime @db.Date
+  startDate   DateTime     @db.Date
+  endDate     DateTime     @db.Date
   notes       String?
   // Destination centre, geocoded with Nominatim/Photon when the trip is created.
   latitude    Float?
   longitude   Float?
   days        Day[]
   items       TripItem[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  // Null for trips made before sign-in existed, or added by a data migration.
+  // Those belong to the person whose email is in OWNER_EMAIL.
+  ownerId     String?
+  owner       User?        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members     TripMember[]
+  invites     TripInvite[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
 
   @@index([startDate])
+  @@index([ownerId])
 }
 
 model Day {
@@ -50,21 +57,21 @@ enum ActivityCategory {
 }
 
 model Activity {
-  id        String           @id @default(cuid())
-  dayId     String
-  day       Day              @relation(fields: [dayId], references: [id], onDelete: Cascade)
-  time      String? // "09:30", kept as text so it stays in local trip time
-  title     String
-  location  String?
-  notes     String?
-  category  ActivityCategory @default(OTHER)
-  position  Int              @default(0)
+  id              String           @id @default(cuid())
+  dayId           String
+  day             Day              @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  time            String? // "09:30", kept as text so it stays in local trip time
+  title           String
+  location        String?
+  notes           String?
+  category        ActivityCategory @default(OTHER)
+  position        Int              @default(0)
   // Rough time the stop takes, in minutes. Feeds the day's time breakdown.
   durationMinutes Int?
   // Map pin, set when the place was picked from search or a suggestion.
-  latitude  Float?
-  longitude Float?
-  createdAt DateTime         @default(now())
+  latitude        Float?
+  longitude       Float?
+  createdAt       DateTime         @default(now())
 
   @@index([dayId, position])
 }
@@ -87,4 +94,95 @@ model TripItem {
   createdAt DateTime     @default(now())
 
   @@index([tripId, list, position])
+}
+
+enum TripRole {
+  EDITOR
+  VIEWER
+}
+
+// Someone invited to a trip. The owner is on Trip, not in this table.
+model TripMember {
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      TripRole
+  createdAt DateTime @default(now())
+
+  @@id([tripId, userId])
+  @@index([userId])
+}
+
+// An invite link. A trip has at most one per role; anyone who has it can join.
+model TripInvite {
+  token     String   @id
+  tripId    String
+  trip      Trip     @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  role      TripRole
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@unique([tripId, role])
+}
+
+// ---------- Sign-in, in the shape Better Auth expects ----------
+
+model User {
+  id            String       @id
+  name          String
+  email         String       @unique
+  emailVerified Boolean      @default(false)
+  image         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @default(now()) @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  trips         Trip[]
+  memberships   TripMember[]
+}
+
+model Session {
+  id        String   @id
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@index([userId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
 }

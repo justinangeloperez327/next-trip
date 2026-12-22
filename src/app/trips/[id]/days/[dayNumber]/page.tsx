@@ -9,7 +9,9 @@ import { ActivityList } from "@/components/trips/activity-list";
 import { AddActivityForm } from "@/components/trips/add-activity-form";
 import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
+import { TripAccessProvider } from "@/components/trips/trip-access";
 import { Button } from "@/components/ui/button";
+import { requireTripPage, visibleTripTitle } from "@/lib/access";
 import { formatDay } from "@/lib/dates";
 import { dayArea, defaultTravelMode } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
@@ -21,8 +23,8 @@ type Props = PageProps<"/trips/[id]/days/[dayNumber]">;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id, dayNumber } = await params;
-  const trip = await prisma.trip.findUnique({ where: { id }, select: { title: true } });
-  return { title: trip ? `Day ${dayNumber} · ${trip.title}` : "Day" };
+  const title = await visibleTripTitle(id);
+  return { title: title ? `Day ${dayNumber} · ${title}` : "Day" };
 }
 
 export default function DayPage({ params, searchParams }: Props) {
@@ -37,6 +39,26 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
   const [{ id, dayNumber: raw }, query] = await Promise.all([params, searchParams]);
   const dayNumber = Number(raw);
   if (!Number.isInteger(dayNumber)) notFound();
+  const { access } = await requireTripPage(id, `/trips/${id}/days/${dayNumber}`);
+  const canEdit = access !== "viewer";
+  return (
+    <TripAccessProvider canEdit={canEdit}>
+      <DayPlan id={id} dayNumber={dayNumber} modeParam={query.mode} canEdit={canEdit} />
+    </TripAccessProvider>
+  );
+}
+
+async function DayPlan({
+  id,
+  dayNumber,
+  modeParam,
+  canEdit,
+}: {
+  id: string;
+  dayNumber: number;
+  modeParam: string | string[] | undefined;
+  canEdit: boolean;
+}) {
 
   const trip = await prisma.trip.findUnique({
     where: { id },
@@ -61,7 +83,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
   const unmapped = day.activities.length - stops.length;
   const points = stops.map((a) => ({ lat: a.latitude!, lng: a.longitude! }));
   const mode: TravelMode =
-    query.mode === "drive" || query.mode === "walk" ? query.mode : defaultTravelMode(points);
+    modeParam === "drive" || modeParam === "walk" ? modeParam : defaultTravelMode(points);
   const route = await getRoute(points, mode);
   const area = dayArea(trip.days, dayNumber, center);
   const base = `/trips/${trip.id}/days/${dayNumber}`;
@@ -176,8 +198,9 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
         />
         {unmapped > 0 && (
           <p className="text-muted-foreground text-sm">
-            {unmapped === 1 ? "1 stop has" : `${unmapped} stops have`} no map pin. Edit a
-            stop and pick its location from the search to put it on the map.
+            {unmapped === 1 ? "1 stop has" : `${unmapped} stops have`} no map pin.
+            {canEdit &&
+              " Edit a stop and pick its location from the search to put it on the map."}
           </p>
         )}
         <AddActivityForm tripId={trip.id} dayId={day.id} near={area} />

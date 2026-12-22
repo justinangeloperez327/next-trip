@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import type { TripItem } from "@/generated/prisma/client";
 import type { TripItemList } from "@/generated/prisma/enums";
 import { FieldError } from "./field-error";
+import { useCanEdit } from "./trip-access";
 import { useSaveForm } from "./use-save-form";
 
 const UNDO_MS = 8000;
@@ -55,6 +56,7 @@ export function TripChecklist({
   items: TripItem[];
 }) {
   const copy = COPY[list];
+  const canEdit = useCanEdit();
   const [visible, update] = useOptimistic(
     items,
     (all, change: { remove: string } | { id: string; done: boolean }) =>
@@ -120,10 +122,13 @@ export function TripChecklist({
               </li>
             ) : (
               <li key={item.id} className="flex items-start gap-1 py-1">
-                <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 py-1.5">
+                <label
+                  className={`flex min-w-0 flex-1 items-start gap-3 py-1.5 ${canEdit ? "cursor-pointer" : ""}`}
+                >
                   <input
                     type="checkbox"
                     checked={item.done}
+                    disabled={!canEdit}
                     onChange={(e) => {
                       const done = e.target.checked;
                       run({ id: item.id, done }, () => setTripItemDone(tripId, item.id, done));
@@ -143,32 +148,36 @@ export function TripChecklist({
                     )}
                   </span>
                 </label>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Edit ${item.title}`}
-                  title="Edit"
-                  onClick={() => setEditing(item.id)}
-                >
-                  <Pencil aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${item.title}`}
-                  title="Remove"
-                  onClick={() =>
-                    run({ remove: item.id }, async () => {
-                      await deleteTripItem(tripId, item.id);
-                      setRemoved(item);
-                      return null;
-                    })
-                  }
-                >
-                  <Trash2 aria-hidden />
-                </Button>
+                {canEdit && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Edit ${item.title}`}
+                      title="Edit"
+                      onClick={() => setEditing(item.id)}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      aria-label={`Remove ${item.title}`}
+                      title="Remove"
+                      onClick={() =>
+                        run({ remove: item.id }, async () => {
+                          const err = await deleteTripItem(tripId, item.id);
+                          if (!err) setRemoved(item);
+                          return err;
+                        })
+                      }
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
+                  </>
+                )}
               </li>
             )
           )}
@@ -196,7 +205,7 @@ export function TripChecklist({
           )}
           {error && <p className="text-destructive text-sm">{error}</p>}
         </div>
-        {adding ? (
+        {!canEdit ? null : adding ? (
           <ItemForm
             idPrefix={`add-${list}`}
             copy={copy}

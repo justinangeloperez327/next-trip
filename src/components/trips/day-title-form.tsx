@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { Check, Pencil } from "lucide-react";
 
 import { renameDay } from "@/app/actions";
+import { useCanEdit } from "./trip-access";
 
 export function DayTitleForm({
   tripId,
@@ -14,10 +15,12 @@ export function DayTitleForm({
   dayId: string;
   title: string | null;
 }) {
+  const canEdit = useCanEdit();
   const inputRef = useRef<HTMLInputElement>(null);
   const lastSaved = useRef(title ?? "");
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!saved) return;
@@ -28,14 +31,18 @@ export function DayTitleForm({
   function save() {
     const value = inputRef.current?.value.trim() ?? "";
     if (value === lastSaved.current) return;
-    lastSaved.current = value;
     const formData = new FormData();
     formData.set("title", value);
     startTransition(async () => {
-      await renameDay(tripId, dayId, formData);
+      const err = await renameDay(tripId, dayId, formData);
+      setError(err);
+      if (err) return;
+      lastSaved.current = value;
       setSaved(true);
     });
   }
+
+  if (!canEdit) return title ?? "Untitled";
 
   const inputId = `day-title-${dayId}`;
 
@@ -74,10 +81,12 @@ export function DayTitleForm({
       </div>
       <span
         aria-live="polite"
-        className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs font-normal"
+        className={`flex items-center gap-1 text-xs font-normal ${error ? "text-destructive max-w-48" : "text-muted-foreground shrink-0"}`}
       >
         {pending ? (
           "Saving…"
+        ) : error ? (
+          error
         ) : saved ? (
           <>
             <Check className="size-3.5" aria-hidden />

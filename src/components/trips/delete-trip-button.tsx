@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { Trash2 } from "lucide-react";
 
 import { deleteTrip } from "@/app/actions";
@@ -28,6 +28,7 @@ export function DeleteTripButton({
   dayCount: number;
   activityCount: number;
 }) {
+  const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   return (
@@ -47,6 +48,11 @@ export function DeleteTripButton({
             this.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {error && (
+          <p role="alert" className="text-destructive text-sm">
+            {error}
+          </p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>Keep trip</AlertDialogCancel>
           <AlertDialogAction
@@ -54,7 +60,7 @@ export function DeleteTripButton({
             disabled={pending}
             onClick={(e) => {
               e.preventDefault();
-              startTransition(() => deleteTrip(tripId));
+              startTransition(async () => setError(await deleteTrip(tripId)));
             }}
           >
             {pending ? "Deleting…" : "Delete trip"}

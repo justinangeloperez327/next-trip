@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Schibsted_Grotesk } from "next/font/google";
 import { Plane } from "lucide-react";
 
+import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
 const schibsted = Schibsted_Grotesk({
@@ -23,7 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <header className="bg-ink text-primary-foreground">
-          <div className="mx-auto flex h-14 w-full max-w-4xl items-center px-4">
+          <div className="mx-auto flex h-14 w-full max-w-4xl items-center justify-between gap-4 px-4">
             <Link
               href="/"
               className="focus-visible:ring-sun/70 flex items-center gap-2.5 rounded-md text-lg font-bold tracking-tight outline-none focus-visible:ring-[3px]"
@@ -33,6 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               Next Trip
             </Link>
+            <Suspense>
+              <UserMenu />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">

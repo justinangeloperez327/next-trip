@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "./field-error";
 import { RemoveDaysDialog } from "./remove-days-dialog";
+import { useCanEdit } from "./trip-access";
 import { TripDateFields } from "./trip-date-fields";
 import { useSaveForm } from "./use-save-form";
 
@@ -24,6 +25,7 @@ type Trip = {
 
 /** Trip name, dates and notes, with an edit form. `children` sit under the name. */
 export function TripDetails({ children, ...trip }: Trip & { children: ReactNode }) {
+  const canEdit = useCanEdit();
   const [editing, setEditing] = useState(false);
 
   if (editing) return <TripDetailsForm {...trip} onClose={() => setEditing(false)} />;
@@ -32,17 +34,19 @@ export function TripDetails({ children, ...trip }: Trip & { children: ReactNode 
     <>
       <div className="flex items-start gap-1">
         <h1 className="text-ink text-4xl font-bold tracking-tight">{trip.title}</h1>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="mt-1"
-          aria-label="Edit trip name, dates and notes"
-          title="Edit name, dates and notes"
-          onClick={() => setEditing(true)}
-        >
-          <Pencil aria-hidden />
-        </Button>
+        {canEdit && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="mt-1"
+            aria-label="Edit trip name, dates and notes"
+            title="Edit name, dates and notes"
+            onClick={() => setEditing(true)}
+          >
+            <Pencil aria-hidden />
+          </Button>
+        )}
       </div>
       {children}
       {trip.notes && <p className="max-w-prose text-sm whitespace-pre-line">{trip.notes}</p>}

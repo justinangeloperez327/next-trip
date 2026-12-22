@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { CalendarDays, MapPin, Plus } from "lucide-react";
 
+import { GoogleSignIn } from "@/components/google-sign-in";
 import { TodayLink } from "@/components/trips/today-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { getViewer, visibleTrips } from "@/lib/access";
 import { daysBetweenInclusive, formatRange, toDateInput } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
@@ -40,9 +42,30 @@ export default function HomePage() {
 }
 
 async function TripList() {
+  const viewer = await getViewer();
+  if (viewer.kind === "signed-out") {
+    return (
+      <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed p-10 text-center">
+        <div>
+          <h2 className="font-medium">Sign in to see your trips</h2>
+          <p className="text-muted-foreground mt-1 text-sm">
+            You&apos;ll find your own trips here, and the ones you&apos;re invited to.
+          </p>
+        </div>
+        <GoogleSignIn next="/" />
+      </div>
+    );
+  }
+
   const trips = await prisma.trip.findMany({
+    where: visibleTrips(viewer),
     orderBy: { startDate: "asc" },
     include: {
+      owner: { select: { name: true } },
+      members: {
+        where: { userId: viewer.kind === "user" ? viewer.user.id : "" },
+        select: { role: true },
+      },
       days: {
         orderBy: { dayNumber: "asc" },
         select: { dayNumber: true, date: true, title: true, _count: { select: { activities: true } } },
@@ -94,9 +117,16 @@ async function TripList() {
                       {formatRange(trip.startDate, trip.endDate)}
                     </span>
                   </CardDescription>
-                  <Badge variant="secondary" className="mt-1">
-                    {daysBetweenInclusive(trip.startDate, trip.endDate)} days
-                  </Badge>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    <Badge variant="secondary">
+                      {daysBetweenInclusive(trip.startDate, trip.endDate)} days
+                    </Badge>
+                    {trip.members.length > 0 && (
+                      <Badge variant="outline">
+                        {trip.owner ? `Shared by ${trip.owner.name}` : "Shared with you"}
+                      </Badge>
+                    )}
+                  </div>
                 </CardHeader>
               </Card>
             </Link>

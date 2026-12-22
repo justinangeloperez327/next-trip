@@ -25,11 +25,13 @@ export function DayCard({
   day,
   days,
   near,
+  canEdit,
 }: {
   tripId: string;
   day: DayWithActivities;
   days: DayOption[];
   near?: { lat: number; lng: number } | null;
+  canEdit: boolean;
 }) {
   return (
     <Card className="border-l-ink border-l-4">
@@ -55,8 +57,12 @@ export function DayCard({
       <CardContent className="space-y-4">
         <TimeBreakdown activities={day.activities} />
         <ActivityList tripId={tripId} activities={day.activities} days={days} near={near} />
-        <Separator />
-        <AddActivityForm tripId={tripId} dayId={day.id} near={near} />
+        {canEdit && (
+          <>
+            <Separator />
+            <AddActivityForm tripId={tripId} dayId={day.id} near={near} />
+          </>
+        )}
       </CardContent>
     </Card>
   );

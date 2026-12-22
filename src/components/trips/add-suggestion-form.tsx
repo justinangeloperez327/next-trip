@@ -6,6 +6,7 @@ import { Check, Plus } from "lucide-react";
 import { addSuggestion, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/geo/types";
+import { useCanEdit } from "./trip-access";
 
 export function AddSuggestionForm({
   tripId,
@@ -16,11 +17,14 @@ export function AddSuggestionForm({
   suggestion: Suggestion;
   days: { id: string; label: string }[];
 }) {
+  const canEdit = useCanEdit();
   const [state, action, pending] = useActionState<FormState, FormData>(
     addSuggestion.bind(null, tripId),
     {}
   );
   const selectId = `add-${suggestion.id}`;
+
+  if (!canEdit) return null;
 
   return (
     <form action={action} className="flex items-center gap-2">
