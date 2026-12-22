@@ -1,5 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 
+import { SAVED_EVENT } from "@/lib/offline";
+
 export const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
 
 /**
@@ -9,7 +11,9 @@ export const SAVE_FAILED = "Couldn't save. Check your connection and try again."
  */
 export async function trySave<T, F>(save: () => Promise<T>, failed: F): Promise<T | F> {
   try {
-    return await save();
+    const result = await save();
+    window.dispatchEvent(new Event(SAVED_EVENT));
+    return result;
   } catch (err) {
     // A redirect after a save also arrives as an error.
     unstable_rethrow(err);

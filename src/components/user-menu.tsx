@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { signOut } from "@/app/auth-actions";
+import { SignOutButton } from "@/components/sign-out-button";
 import { getViewer } from "@/lib/access";
 
 const LINK =
@@ -22,9 +23,7 @@ export async function UserMenu() {
       <span className="max-w-40 truncate text-sm opacity-80 max-sm:sr-only">
         {viewer.user.name}
       </span>
-      <button type="submit" className={LINK}>
-        Sign out
-      </button>
+      <SignOutButton className={LINK} />
     </form>
   );
 }

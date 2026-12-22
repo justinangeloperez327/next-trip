@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Schibsted_Grotesk } from "next/font/google";
 import { Plane } from "lucide-react";
 
+import { OfflineSync } from "@/components/offline/offline-sync";
 import { UserMenu } from "@/components/user-menu";
 import "./globals.css";
 
@@ -35,14 +36,20 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               Next Trip
             </Link>
-            <Suspense>
-              <UserMenu />
-            </Suspense>
+            {/* The offline page can't know who is signed in, so it hides this. */}
+            <div className="in-[body:has([data-offline])]:hidden">
+              <Suspense>
+                <UserMenu />
+              </Suspense>
+            </div>
           </div>
         </header>
         <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
           {children}
         </main>
+        <Suspense>
+          <OfflineSync />
+        </Suspense>
       </body>
     </html>
   );
