@@ -5,15 +5,14 @@ import { Clock, MapPin, Timer, Trash2, Undo2 } from "lucide-react";
 
 import { deleteActivity, restoreActivity, setActivityDuration } from "@/app/actions";
 import type { Activity } from "@/generated/prisma/client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  categoryLabel,
   DURATION_OPTIONS,
   endTime,
   formatMinutes,
   formatMinutesShort,
 } from "@/lib/categories";
+import { CategoryBadge } from "./category-badge";
 import { StopIcon } from "./stop-icon";
 
 const UNDO_MS = 8000;
@@ -81,7 +80,7 @@ export function ActivityList({
             return (
             <li
               key={activity.id}
-              className="bg-background/60 hover:bg-background flex items-start gap-3 rounded-lg border p-3 transition-colors"
+              className="bg-card hover:border-ink/25 flex items-start gap-3 rounded-lg border p-3 transition-colors"
             >
               <StopIcon activity={activity} className="max-sm:size-8" />
               <div className="min-w-0 flex-1 space-y-1">
@@ -102,12 +101,12 @@ export function ActivityList({
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="font-medium">{activity.title}</span>
-                  <Badge variant="secondary">{categoryLabel(activity.category)}</Badge>
+                  <CategoryBadge category={activity.category} />
                 </div>
                 {activity.location && (
                   <p className="text-muted-foreground flex items-center gap-1 text-sm">
                     <MapPin
-                      className={`size-3.5 shrink-0 ${activity.latitude != null ? "text-[#0E7C7B]" : ""}`}
+                      className={`size-3.5 shrink-0 ${activity.latitude != null ? "text-ink" : ""}`}
                       aria-hidden
                     />
                     {activity.location}

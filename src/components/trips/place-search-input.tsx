@@ -121,7 +121,7 @@ export function PlaceSearchInput({
         {loading ? (
           <Loader2 className="size-4 animate-spin" aria-hidden />
         ) : coords.lat ? (
-          <MapPin className="size-4 text-[#0E7C7B]" aria-label="On the map" />
+          <MapPin className="size-4 text-ink" aria-label="On the map" />
         ) : null}
       </span>
       {showList && (

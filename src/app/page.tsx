@@ -10,7 +10,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { dayColor } from "@/lib/day-colors";
 import { daysBetweenInclusive, formatRange } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
@@ -95,7 +94,7 @@ async function TripList() {
   );
 }
 
-/** One segment per day in its route colour; days with nothing planned are faded. */
+/** One segment per day; days with nothing planned are faded. */
 function DayBar({
   days,
 }: {
@@ -113,8 +112,8 @@ function DayBar({
           key={d.dayNumber}
           className="flex-1"
           style={{
-            backgroundColor: dayColor(d.dayNumber),
-            opacity: d._count.activities > 0 ? 1 : 0.25,
+            backgroundColor: "var(--ink)",
+            opacity: d._count.activities > 0 ? 1 : 0.18,
           }}
         />
       ))}

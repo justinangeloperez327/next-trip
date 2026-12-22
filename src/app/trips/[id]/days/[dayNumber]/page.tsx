@@ -6,13 +6,12 @@ import { ArrowLeft, Car, ChevronLeft, ChevronRight, Footprints } from "lucide-re
 
 import { TripMap } from "@/components/map/trip-map";
 import { AddActivityForm } from "@/components/trips/add-activity-form";
+import { CategoryBadge } from "@/components/trips/category-badge";
 import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
 import { StopIcon } from "@/components/trips/stop-icon";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { categoryLabel, endTime, formatMinutes } from "@/lib/categories";
-import { dayColor } from "@/lib/day-colors";
+import { endTime, formatMinutes } from "@/lib/categories";
 import { formatDay } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { formatDistance, formatDuration, getRoute } from "@/lib/geo/routing";
@@ -68,7 +67,6 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
   );
   const stopNumber = new Map(stops.map((a, i) => [a.id, i + 1]));
   const base = `/trips/${trip.id}/days/${dayNumber}`;
-  const color = dayColor(day.dayNumber);
 
   return (
     <div className="space-y-6">
@@ -99,7 +97,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
 
       <div className="space-y-1">
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
-          <span className="font-semibold" style={{ color }}>
+          <span className="text-ink font-semibold">
             Day {day.dayNumber}
           </span>
           <span>{formatDay(day.date)}</span>
@@ -149,10 +147,8 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
           lng: a.longitude!,
           label: `${i + 1}. ${a.title}`,
           number: i + 1,
-          color,
         }))}
         path={route?.path}
-        pathColor={color}
         className="h-96 w-full overflow-hidden rounded-xl border"
         ariaLabel={`Map of day ${day.dayNumber}`}
       />
@@ -182,8 +178,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
                   <div className="relative">
                     <StopIcon activity={a} />
                     <span
-                      className={`ring-card absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-[10px] font-bold ring-2 ${n ? "text-white" : "bg-muted text-muted-foreground"}`}
-                      style={n ? { backgroundColor: color } : undefined}
+                      className={`ring-card absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-[10px] font-bold ring-2 ${n ? "bg-ink text-white" : "bg-muted text-muted-foreground"}`}
                       aria-label={n ? `Stop ${n}` : "Not on the map"}
                     >
                       {n ?? "–"}
@@ -202,7 +197,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
                         </span>
                       )}
                       <span className="font-medium">{a.title}</span>
-                      <Badge variant="secondary">{categoryLabel(a.category)}</Badge>
+                      <CategoryBadge category={a.category} />
                     </div>
                     {a.location && <p className="text-muted-foreground text-sm">{a.location}</p>}
                   </div>

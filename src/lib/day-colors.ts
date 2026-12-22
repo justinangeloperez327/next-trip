@@ -1,7 +1,7 @@
 /**
- * Each day of a trip gets its own route colour. The same colour marks the
- * day's chip, card, map pins and route line, so a day is easy to spot
- * everywhere. All of them keep white text readable (3:1 or better).
+ * Pin colours that tell days apart on the trip map, with a matching dot on
+ * each day tab. Everywhere else days use the app's ink, and colour means the
+ * type of stop (see categories.ts). All keep white text readable (3:1+).
  */
 export const DAY_COLORS = [
   "#0E7C7B", // lagoon

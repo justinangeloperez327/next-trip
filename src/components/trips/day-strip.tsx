@@ -10,6 +10,7 @@ export type DayStripItem = {
   label: string;
   title: string | null;
   count: number;
+  /** The day's pin colour on the trip map. */
   color: string;
 };
 
@@ -71,7 +72,7 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
   const chip = (isActive: boolean) =>
     cn(
       "flex shrink-0 flex-col rounded-lg border px-3 py-1.5 text-left text-sm transition-colors",
-      isActive ? "border-transparent text-white shadow-sm" : "bg-card hover:bg-muted"
+      isActive ? "bg-ink border-ink text-white shadow-sm" : "bg-card hover:bg-muted"
     );
 
   return (
@@ -89,16 +90,14 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
               onClick={() => jumpTo(item.anchor)}
               aria-current={active === item.anchor ? "location" : undefined}
               className={chip(active === item.anchor)}
-              style={active === item.anchor ? { backgroundColor: item.color } : undefined}
             >
               <span className="flex items-center gap-1.5 font-semibold whitespace-nowrap">
-                {active !== item.anchor && (
-                  <span
-                    className="size-2 rounded-full"
-                    style={{ backgroundColor: item.color }}
-                    aria-hidden
-                  />
-                )}
+                {/* Matches this day's pins on the trip map. */}
+                <span
+                  className={cn("size-2 rounded-full", active === item.anchor && "ring-2 ring-white")}
+                  style={{ backgroundColor: item.color }}
+                  aria-hidden
+                />
                 {item.label}
                 <span
                   className={cn(

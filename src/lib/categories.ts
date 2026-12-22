@@ -27,19 +27,19 @@ type CategoryInfo = {
   /** Name used in the time breakdown, e.g. "3 h driving". */
   timeLabel: string;
   icon: LucideIcon;
-  /** Breakdown bar colour. Muted so it doesn't compete with the day colours. */
+  /** The stop type's colour, used on its icon, label and time bar. */
   color: string;
   /** Time a stop of this kind usually takes, used when none is given. */
   defaultMinutes: number;
 };
 
 export const CATEGORIES: CategoryInfo[] = [
-  { value: "TRANSPORT", label: "Transport", timeLabel: "Driving and transfers", icon: Car, color: "#5B6B7A", defaultMinutes: 45 },
-  { value: "SIGHTSEEING", label: "Sightseeing", timeLabel: "Sightseeing", icon: Landmark, color: "#2F62C8", defaultMinutes: 90 },
-  { value: "ACTIVITY", label: "Activity", timeLabel: "Activities", icon: Sparkles, color: "#3B7D3A", defaultMinutes: 120 },
-  { value: "FOOD", label: "Food", timeLabel: "Food and drink", icon: UtensilsCrossed, color: "#B66A0C", defaultMinutes: 75 },
-  { value: "LODGING", label: "Lodging", timeLabel: "Hotel", icon: BedDouble, color: "#6650B8", defaultMinutes: 30 },
-  { value: "OTHER", label: "Other", timeLabel: "Other", icon: MapPin, color: "#8A8F98", defaultMinutes: 30 },
+  { value: "TRANSPORT", label: "Transport", timeLabel: "Driving and transfers", icon: Car, color: "#556574", defaultMinutes: 45 },
+  { value: "SIGHTSEEING", label: "Sightseeing", timeLabel: "Sightseeing", icon: Landmark, color: "#2B5FC7", defaultMinutes: 90 },
+  { value: "ACTIVITY", label: "Activity", timeLabel: "Activities", icon: Sparkles, color: "#2E7D4A", defaultMinutes: 120 },
+  { value: "FOOD", label: "Food", timeLabel: "Food and drink", icon: UtensilsCrossed, color: "#BF5F0A", defaultMinutes: 75 },
+  { value: "LODGING", label: "Lodging", timeLabel: "Hotel", icon: BedDouble, color: "#6C4CC0", defaultMinutes: 30 },
+  { value: "OTHER", label: "Other", timeLabel: "Other", icon: MapPin, color: "#7A828C", defaultMinutes: 30 },
 ];
 
 function info(value: ActivityCategory): CategoryInfo {
@@ -48,6 +48,10 @@ function info(value: ActivityCategory): CategoryInfo {
 
 export function categoryLabel(value: ActivityCategory): string {
   return info(value).label;
+}
+
+export function categoryColor(value: ActivityCategory): string {
+  return info(value).color;
 }
 
 export function defaultMinutes(value: ActivityCategory): number {
