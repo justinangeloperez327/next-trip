@@ -11,28 +11,34 @@ datasource db {
 }
 
 model Trip {
-  id           String        @id @default(cuid())
-  title        String
-  destination  String
-  startDate    DateTime      @db.Date
-  endDate      DateTime      @db.Date
-  notes        String?
+  id             String        @id @default(cuid())
+  title          String
+  destination    String
+  startDate      DateTime      @db.Date
+  endDate        DateTime      @db.Date
+  notes          String?
+  // How many people are going, whether or not they have an account.
+  travelers      Int?
+  // For the whole group, in whole units of the currency (not cents, unlike
+  // Expense.amount). Both are set, or neither.
+  budget         Int?
+  budgetCurrency String?
   // Destination centre, geocoded with Nominatim/Photon when the trip is created.
-  latitude     Float?
-  longitude    Float?
-  days         Day[]
-  items        TripItem[]
+  latitude       Float?
+  longitude      Float?
+  days           Day[]
+  items          TripItem[]
   // Null for trips made before sign-in existed, or added by a data migration.
   // Those belong to the person whose email is in OWNER_EMAIL.
-  ownerId      String?
-  owner        User?         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  members      TripMember[]
-  invites      TripInvite[]
-  expenses     Expense[]
-  stopVotes    StopVote[]
-  stopComments StopComment[]
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  ownerId        String?
+  owner          User?         @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  members        TripMember[]
+  invites        TripInvite[]
+  expenses       Expense[]
+  stopVotes      StopVote[]
+  stopComments   StopComment[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@index([startDate])
   @@index([ownerId])

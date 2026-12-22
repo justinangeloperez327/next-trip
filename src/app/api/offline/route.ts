@@ -25,6 +25,9 @@ export async function GET() {
       startDate: true,
       endDate: true,
       notes: true,
+      travelers: true,
+      budget: true,
+      budgetCurrency: true,
       items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
       days: {
         orderBy: { dayNumber: "asc" },

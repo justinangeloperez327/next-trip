@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SAVE_FAILED, trySave } from "@/lib/save";
 import { FieldError } from "./field-error";
+import { TripBudgetFields } from "./trip-budget-fields";
 
 export function NewTripForm() {
   const [state, action, pending] = useActionState<FormState, FormData>(
@@ -87,6 +88,13 @@ export function NewTripForm() {
               <FieldError id="endDate-error" errors={errors.endDate} />
             </div>
           </div>
+
+          <TripBudgetFields
+            travelers={v.travelers}
+            budget={v.budget}
+            budgetCurrency={v.budgetCurrency}
+            errors={errors}
+          />
 
           <div className="space-y-2">
             <Label htmlFor="notes">Notes (optional)</Label>

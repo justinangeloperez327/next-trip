@@ -7,6 +7,7 @@ import { z } from "zod";
 import { ActivityCategory, TripItemList } from "@/generated/prisma/enums";
 import { defaultMinutes } from "@/lib/categories";
 import { addDays, daysBetweenInclusive, parseDateInput, toDateInput } from "@/lib/dates";
+import { CURRENCIES, parseBudget } from "@/lib/costs";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { travelTimes } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
@@ -16,6 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { canReorder, planOrder } from "@/lib/stop-order";
 
 const MAX_TRIP_DAYS = 60;
+const MAX_TRAVELERS = 100;
 
 function revalidateTrip(tripId: string) {
   revalidatePath(`/trips/${tripId}`);
@@ -61,7 +63,41 @@ const tripSchema = z.object({
   startDate: z.string().min(1, "Pick a start date."),
   endDate: z.string().min(1, "Pick an end date."),
   notes: optionalText,
+  travelers: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v) => (v === "" ? null : Number(v)))
+    .refine(
+      (v) => v === null || (Number.isInteger(v) && v >= 1 && v <= MAX_TRAVELERS),
+      `Use a whole number from 1 to ${MAX_TRAVELERS}.`
+    ),
+  budget: z
+    .string()
+    .trim()
+    .default("")
+    .transform((v, ctx) => {
+      if (v === "") return null;
+      const budget = parseBudget(v);
+      if (budget === null) ctx.addIssue("Use a whole amount like 3000.");
+      return budget;
+    }),
+  budgetCurrency: z
+    .enum(["", ...CURRENCIES], "Pick a currency.")
+    .default("")
+    .transform((v) => v || null),
 });
+
+/** A budget needs a currency, and a currency means nothing without a budget. */
+function parseTripBudget(input: { budget: number | null; budgetCurrency: string | null }):
+  | { budget: number | null; budgetCurrency: string | null }
+  | { fieldErrors: NonNullable<FormState["fieldErrors"]> } {
+  if (input.budget === null) return { budget: null, budgetCurrency: null };
+  if (input.budgetCurrency === null) {
+    return { fieldErrors: { budgetCurrency: ["Pick a currency."] } };
+  }
+  return { budget: input.budget, budgetCurrency: input.budgetCurrency };
+}
 
 /** Checks a trip's date fields and works out how many days they cover. */
 function parseTripDates(input: { startDate: string; endDate: string }):
@@ -94,10 +130,12 @@ export async function createTrip(
     return { values, fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
 
-  const { title, destination, notes } = parsed.data;
+  const { title, destination, notes, travelers } = parsed.data;
   const dates = parseTripDates(parsed.data);
   if ("fieldErrors" in dates) return { values, fieldErrors: dates.fieldErrors };
   const { startDate, endDate, dayCount } = dates;
+  const budget = parseTripBudget(parsed.data);
+  if ("fieldErrors" in budget) return { values, fieldErrors: budget.fieldErrors };
 
   // Best effort: a trip still saves when geocoding is down.
   const center = await geocodeDestination(destination);
@@ -107,6 +145,8 @@ export async function createTrip(
       title,
       destination,
       notes,
+      travelers,
+      ...budget,
       latitude: center?.lat ?? null,
       longitude: center?.lng ?? null,
       startDate,
@@ -126,7 +166,7 @@ export async function createTrip(
 }
 
 /**
- * Changes a trip's name, destination, dates and notes. Days keep their number, so a new
+ * Changes a trip's details. Days keep their number, so a new
  * start date moves every day and its stops along with it. A longer trip gets
  * empty days at the end. A shorter one loses its last days, and asks first
  * when any of them has a title or stops.
@@ -141,7 +181,9 @@ export async function updateTrip(tripId: string, formData: FormData): Promise<Fo
   const dates = parseTripDates(parsed.data);
   if ("fieldErrors" in dates) return { fieldErrors: dates.fieldErrors };
   const { startDate, endDate, dayCount } = dates;
-  const { title, destination, notes } = parsed.data;
+  const budget = parseTripBudget(parsed.data);
+  if ("fieldErrors" in budget) return { fieldErrors: budget.fieldErrors };
+  const { title, destination, notes, travelers } = parsed.data;
 
   // Look up a new destination before the transaction, which holds a lock. When
   // the lookup is down the centre is cleared, and pages look it up themselves.
@@ -175,7 +217,10 @@ export async function updateTrip(tripId: string, formData: FormData): Promise<Fo
       if (values.confirmRemoval !== token) return { removal: { days: planned, token } };
     }
 
-    await tx.trip.update({ where: { id: tripId }, data: { title, notes, startDate, endDate, ...place } });
+    await tx.trip.update({
+      where: { id: tripId },
+      data: { title, notes, travelers, ...budget, startDate, endDate, ...place },
+    });
     await tx.day.deleteMany({ where: { tripId, dayNumber: { gt: dayCount } } });
     await tx.$executeRaw`
       UPDATE "Day" SET "date" = ${toDateInput(startDate)}::date + ("dayNumber" - 1)

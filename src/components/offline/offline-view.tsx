@@ -8,6 +8,7 @@ import { DayCard } from "@/components/trips/day-card";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TodayLink } from "@/components/trips/today-link";
 import { TripAccessProvider } from "@/components/trips/trip-access";
+import { TripBudgetFacts } from "@/components/trips/trip-budget-facts";
 import { TripChecklist } from "@/components/trips/trip-checklist";
 import { TripCosts } from "@/components/trips/trip-costs";
 import { TripTabs, type TripTab } from "@/components/trips/trip-tabs";
@@ -122,6 +123,7 @@ function Facts({ trip }: { trip: OfflineTrip }) {
         {formatRange(trip.startDate, trip.endDate)} ·{" "}
         {plural(daysBetweenInclusive(trip.startDate, trip.endDate), "day")}
       </span>
+      <TripBudgetFacts trip={trip} />
     </>
   );
 }
