@@ -26,12 +26,15 @@ export function DayCard({
   days,
   near,
   canEdit,
+  offline = false,
 }: {
   tripId: string;
   day: DayWithActivities;
   days: DayOption[];
   near?: { lat: number; lng: number } | null;
   canEdit: boolean;
+  /** Leaves out the link to the map, which needs a connection. */
+  offline?: boolean;
 }) {
   return (
     <Card className="border-l-ink border-l-4">
@@ -43,12 +46,14 @@ export function DayCard({
             </span>
             <span>{formatDay(day.date)}</span>
           </CardDescription>
-          <Button asChild variant="ghost" size="sm" className="-my-1.5">
-            <Link href={`/trips/${tripId}/days/${day.dayNumber}`}>
-              <Route aria-hidden />
-              Map and route
-            </Link>
-          </Button>
+          {!offline && (
+            <Button asChild variant="ghost" size="sm" className="-my-1.5">
+              <Link href={`/trips/${tripId}/days/${day.dayNumber}`}>
+                <Route aria-hidden />
+                Map and route
+              </Link>
+            </Button>
+          )}
         </div>
         <CardTitle className="text-lg">
           <DayTitleForm tripId={tripId} dayId={day.id} title={day.title} />

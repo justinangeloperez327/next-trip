@@ -61,6 +61,23 @@ Until all of them are set, the site has no accounts and works for anyone with
 the link. Once anyone has signed in, a missing variable closes the site instead
 of opening it.
 
+## Without a connection
+
+Each device keeps a view-only copy of the trips its person can open, and shows
+it when a page can't be reached.
+
+- `src/lib/offline.ts` stores the copy, from `/api/offline`. It is replaced as a
+  whole on each page visit and after each save, so a trip someone loses access
+  to disappears the next time their device connects.
+- The copy is deleted on sign-out and when `/api/offline` answers 401.
+- `public/sw.js` stores the empty `/offline` page and shows it at the address
+  that failed. It never stores trips or signed-in pages.
+- It runs in production builds only: `pnpm build && pnpm start`.
+
+A trip's maps, routes, suggestions and people aren't in the copy. To add
+something new to it, add it to the query in `src/app/api/offline/route.ts` and
+to `src/components/offline/offline-view.tsx`.
+
 ## Maps, places and routes
 
 Everything here is free and built on OpenStreetMap data. No key is required to
