@@ -13,6 +13,7 @@ import { Suggestions } from "@/components/trips/suggestions";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TodayLink } from "@/components/trips/today-link";
 import { TripAccessProvider } from "@/components/trips/trip-access";
+import { TripBudgetFacts } from "@/components/trips/trip-budget-facts";
 import { TripChecklist } from "@/components/trips/trip-checklist";
 import { TripDetails } from "@/components/trips/trip-details";
 import { TripPeople, type InviteLink } from "@/components/trips/trip-people";
@@ -275,6 +276,9 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
           notes={trip.notes}
           startDate={toDateInput(trip.startDate)}
           endDate={toDateInput(trip.endDate)}
+          travelers={trip.travelers}
+          budget={trip.budget}
+          budgetCurrency={trip.budgetCurrency}
         >
           <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
             <span className="flex items-center gap-1.5">
@@ -285,6 +289,7 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
               <CalendarDays className="size-4" aria-hidden />
               {formatRange(trip.startDate, trip.endDate)} · {plural(totalDays, "day")}
             </span>
+            <TripBudgetFacts trip={trip} />
           </div>
         </TripDetails>
         {viewerId && (

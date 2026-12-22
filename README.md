@@ -161,7 +161,10 @@ times back.
 
 ## Data model
 
-- **Trip**: title, destination, start and end date, notes
+- **Trip**: title, destination, start and end date, notes, and optionally how many
+  people are going and a budget for the whole group. The number of people is typed
+  in, not counted from the trip's members. The budget is in whole units of its
+  currency
 - **Day**: one per date in the trip, with an optional title
   - Editing the trip's dates keeps day numbers: a new start date moves every
     day and its stops, a longer trip gets empty days at the end, and a shorter

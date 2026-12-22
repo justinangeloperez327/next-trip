@@ -55,6 +55,19 @@ export function formatMoney(amount: number, currency: string): string {
   return `${currency} ${number}`;
 }
 
+/** Reads a budget in whole units: "3000" or "3,000". Null when it isn't one above zero. */
+export function parseBudget(text: string): number | null {
+  const value = text.replace(/\s/g, "");
+  if (!/^(\d+|\d{1,3}(,\d{3})+)$/.test(value)) return null;
+  const budget = Number(value.replaceAll(",", ""));
+  return budget > 0 && budget <= MAX_AMOUNT ? budget : null;
+}
+
+/** "USD 3,000" */
+export function formatBudget(budget: number, currency: string): string {
+  return `${currency} ${budget.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
+
 /** Equal shares that add up to exactly the amount. */
 export function splitAmount(amount: number, personIds: string[]): Map<string, number> {
   const ids = [...new Set(personIds)].sort();

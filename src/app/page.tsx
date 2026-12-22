@@ -4,6 +4,7 @@ import { CalendarDays, MapPin, Plus } from "lucide-react";
 
 import { GoogleSignIn } from "@/components/google-sign-in";
 import { TodayLink } from "@/components/trips/today-link";
+import { TripBudgetFacts } from "@/components/trips/trip-budget-facts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -116,6 +117,7 @@ async function TripList() {
                       <CalendarDays className="size-3.5" aria-hidden />
                       {formatRange(trip.startDate, trip.endDate)}
                     </span>
+                    <TripBudgetFacts trip={trip} iconClassName="size-3.5" />
                   </CardDescription>
                   <div className="mt-1 flex flex-wrap gap-2">
                     <Badge variant="secondary">

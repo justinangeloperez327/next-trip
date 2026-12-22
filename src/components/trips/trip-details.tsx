@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "./field-error";
 import { RemoveDaysDialog } from "./remove-days-dialog";
 import { useCanEdit } from "./trip-access";
+import { TripBudgetFields } from "./trip-budget-fields";
 import { TripDateFields } from "./trip-date-fields";
 import { useSaveForm } from "./use-save-form";
 
@@ -22,10 +23,13 @@ type Trip = {
   /** Calendar dates, "2027-01-25". */
   startDate: string;
   endDate: string;
+  travelers: number | null;
+  budget: number | null;
+  budgetCurrency: string | null;
 };
 
 /**
- * Trip name with a form to edit it, the destination, dates and notes.
+ * Trip name with a form to edit it and the rest of the trip's details.
  * `children` sit under the name.
  */
 export function TripDetails({ children, ...trip }: Trip & { children: ReactNode }) {
@@ -44,7 +48,7 @@ export function TripDetails({ children, ...trip }: Trip & { children: ReactNode 
             variant="ghost"
             size="icon-sm"
             className="mt-1"
-            aria-label="Edit trip name, destination, dates and notes"
+            aria-label="Edit trip details"
             title="Edit trip"
             onClick={() => setEditing(true)}
           >
@@ -64,6 +68,9 @@ function TripDetailsForm({
   notes,
   startDate,
   endDate,
+  travelers,
+  budget,
+  budgetCurrency,
   onClose,
 }: Trip & { onClose: () => void }) {
   const { state, pending, onSubmit } = useSaveForm(
@@ -103,6 +110,12 @@ function TripDetailsForm({
         <FieldError id="trip-destination-error" errors={state.fieldErrors?.destination} />
       </div>
       <TripDateFields startDate={startDate} endDate={endDate} errors={state.fieldErrors} />
+      <TripBudgetFields
+        travelers={travelers?.toString()}
+        budget={budget?.toString()}
+        budgetCurrency={budgetCurrency ?? undefined}
+        errors={state.fieldErrors}
+      />
       <div className="space-y-2">
         <Label htmlFor="trip-notes">Notes (optional)</Label>
         <Textarea

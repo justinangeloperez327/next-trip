@@ -8,7 +8,9 @@ import type { CostPerson, TripCost } from "@/lib/people";
 export type OfflineTrip = Pick<
   Trip,
   "id" | "title" | "destination" | "startDate" | "endDate" | "notes"
-> & {
+> &
+  // Missing in copies saved before these existed.
+  Partial<Pick<Trip, "travelers" | "budget" | "budgetCurrency">> & {
   items: TripItem[];
   days: (Day & { activities: Activity[] })[];
   // Missing in copies saved before these existed, and without accounts.
