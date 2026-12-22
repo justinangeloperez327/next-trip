@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 
 import type { FormState } from "@/app/actions";
 import { addCost, deleteCost, saveCost } from "@/app/cost-actions";
@@ -87,7 +87,9 @@ export function TripCosts({
         <p className="text-muted-foreground text-sm">
           {onTrip.length === 1
             ? "Invite people to this trip to split costs with them."
-            : "Add what each person paid, and see who owes whom."}
+            : canEdit
+              ? "Add what each person paid, and see who owes whom."
+              : "What each person paid, and who owes whom."}
         </p>
       </div>
       <div className="grid items-start gap-4 md:grid-cols-[3fr_2fr]">
@@ -252,12 +254,8 @@ export function TripCosts({
                     className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
                   >
                     <span>
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {name(t.fromId)}
-                        <ArrowRight className="text-muted-foreground size-3.5" aria-hidden />
-                        <span className="sr-only">to</span>
-                        {name(t.toId)}
-                      </span>
+                      {t.fromId === viewerId ? "You pay" : `${name(t.fromId)} pays`}{" "}
+                      {t.toId === viewerId ? "you" : name(t.toId)}
                       <span className="text-ink block font-semibold tabular-nums">
                         {formatMoney(t.amount, t.currency)}
                       </span>
