@@ -6,6 +6,7 @@ import { Check, Plus } from "lucide-react";
 import { addSuggestion, type FormState } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import type { Suggestion } from "@/lib/geo/types";
+import { SAVE_FAILED, trySave } from "@/lib/save";
 import { useCanEdit } from "./trip-access";
 
 export function AddSuggestionForm({
@@ -19,7 +20,10 @@ export function AddSuggestionForm({
 }) {
   const canEdit = useCanEdit();
   const [state, action, pending] = useActionState<FormState, FormData>(
-    addSuggestion.bind(null, tripId),
+    (prev, formData) =>
+      trySave<FormState, FormState>(() => addSuggestion(tripId, prev, formData), {
+        error: SAVE_FAILED,
+      }),
     {}
   );
   const selectId = `add-${suggestion.id}`;
@@ -27,7 +31,7 @@ export function AddSuggestionForm({
   if (!canEdit) return null;
 
   return (
-    <form action={action} className="flex items-center gap-2">
+    <form action={action} className="flex flex-wrap items-center gap-2">
       <input type="hidden" name="title" value={suggestion.name} />
       <input type="hidden" name="location" value={suggestion.name} />
       <input type="hidden" name="category" value={suggestion.category} />
@@ -53,8 +57,8 @@ export function AddSuggestionForm({
         {state.savedAt && !pending ? <Check aria-hidden /> : <Plus aria-hidden />}
         {pending ? "Adding…" : "Add"}
       </Button>
-      <span role="status" className="sr-only">
-        {state.message ?? state.error ?? ""}
+      <span role="status" className={state.error ? "text-destructive w-full text-sm" : "sr-only"}>
+        {state.error ?? state.message ?? ""}
       </span>
     </form>
   );

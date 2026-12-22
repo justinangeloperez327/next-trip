@@ -14,6 +14,7 @@ import {
 } from "@/lib/categories";
 import { directionsUrl } from "@/lib/geo/directions";
 import type { LatLng } from "@/lib/geo/types";
+import { SAVE_FAILED, trySave } from "@/lib/save";
 import type { DayOption } from "./activity-fields";
 import { CategoryBadge } from "./category-badge";
 import { EditActivityForm } from "./edit-activity-form";
@@ -73,7 +74,7 @@ export function ActivityList({
     setError(null);
     startTransition(async () => {
       update({ remove: activity.id });
-      const err = await deleteActivity(tripId, activity.id);
+      const err = await trySave(() => deleteActivity(tripId, activity.id), SAVE_FAILED);
       if (err) setError(err);
       else setRemoved(activity);
     });
@@ -83,16 +84,25 @@ export function ActivityList({
     setError(null);
     startTransition(async () => {
       update({ id: activity.id, minutes });
-      const err = await setActivityDuration(tripId, activity.id, minutes);
+      const err = await trySave(
+        () => setActivityDuration(tripId, activity.id, minutes),
+        SAVE_FAILED
+      );
       if (err) setError(err);
     });
   }
 
   function undo(activity: Activity) {
     setRemoved(null);
+    setError(null);
     startTransition(async () => {
-      const result = await restoreActivity(tripId, activity);
-      if (result.error) setError(result.error);
+      const result = await trySave(() => restoreActivity(tripId, activity), null);
+      if (result?.error) setError(result.error);
+      if (!result) {
+        // Keep the offer to undo, or the stop would be lost for good.
+        setError(SAVE_FAILED);
+        setRemoved(activity);
+      }
     });
   }
 

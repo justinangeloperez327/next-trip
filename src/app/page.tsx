@@ -13,7 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { getViewer, visibleTrips } from "@/lib/access";
-import { daysBetweenInclusive, formatRange, toDateInput } from "@/lib/dates";
+import { daysBetweenInclusive, formatRange, plural, toDateInput } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
 export default function HomePage() {
@@ -119,7 +119,7 @@ async function TripList() {
                   </CardDescription>
                   <div className="mt-1 flex flex-wrap gap-2">
                     <Badge variant="secondary">
-                      {daysBetweenInclusive(trip.startDate, trip.endDate)} days
+                      {plural(daysBetweenInclusive(trip.startDate, trip.endDate), "day")}
                     </Badge>
                     {trip.members.length > 0 && (
                       <Badge variant="outline">

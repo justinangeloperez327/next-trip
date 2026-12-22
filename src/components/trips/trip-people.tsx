@@ -24,6 +24,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { TripRole } from "@/generated/prisma/enums";
+import { SAVE_FAILED, trySave } from "@/lib/save";
 
 type Person = {
   id: string;
@@ -65,12 +66,8 @@ export function TripPeople({
   function run(save: () => Promise<string | null>) {
     setError(null);
     startTransition(async () => {
-      try {
-        const message = await save();
-        startTransition(() => setError(message));
-      } catch {
-        startTransition(() => setError("Couldn't save. Check your connection and try again."));
-      }
+      const message = await trySave(save, SAVE_FAILED);
+      startTransition(() => setError(message));
     });
   }
 

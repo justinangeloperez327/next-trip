@@ -36,18 +36,18 @@ function subscribe(onChange: () => void) {
 }
 
 /**
- * The trip's days, bookings and places as tabs, one shown at a time. The open
+ * The trip's overview, days, bookings and places as tabs, one shown at a time. The open
  * tab lives in the URL's hash, so it survives a reload and can be linked to.
  * Every panel stays mounted, so a half-filled form is still there on return.
  */
-export function TripTabs({ tabs }: { tabs: TripTab[] }) {
+export function TripTabs({ tabs, defaultId }: { tabs: TripTab[]; defaultId?: string }) {
   const hash = useSyncExternalStore(
     subscribe,
     () => window.location.hash.slice(1),
     () => ""
   );
-  // No hash, or a day that has since been removed, opens the first tab.
-  const active = tabs.some((t) => t.id === hash) ? hash : tabs[0]?.id;
+  // No hash, or a day that has since been removed, opens the default tab.
+  const active = tabs.some((t) => t.id === hash) ? hash : (defaultId ?? tabs[0]?.id);
 
   const barRef = useRef<HTMLDivElement>(null);
   const panelsRef = useRef<HTMLDivElement>(null);
@@ -115,7 +115,7 @@ export function TripTabs({ tabs }: { tabs: TripTab[] }) {
         <div
           ref={barRef}
           role="tablist"
-          aria-label="Trip days, bookings and places"
+          aria-label="Parts of this trip"
           onKeyDown={onKeyDown}
           className="flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:thin] sm:grid sm:max-h-[40vh] sm:grid-cols-[repeat(auto-fill,minmax(8.25rem,1fr))] sm:overflow-x-hidden sm:overflow-y-auto"
         >

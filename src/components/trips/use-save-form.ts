@@ -3,6 +3,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 
 import type { FormState } from "@/app/actions";
+import { SAVE_FAILED, trySave } from "@/lib/save";
 
 /**
  * Submits a form to a server action. Unlike `<form action>`, a failed save
@@ -22,12 +23,7 @@ export function useSaveForm(
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
     const formData = new FormData(e.currentTarget, submitter);
     startTransition(async () => {
-      let result: FormState;
-      try {
-        result = await save(formData);
-      } catch {
-        result = { error: "Couldn't save. Check your connection and try again." };
-      }
+      const result: FormState = await trySave(() => save(formData), { error: SAVE_FAILED });
       startTransition(() => {
         setState(result);
         if (result.savedAt) onSaved(result);
