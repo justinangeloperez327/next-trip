@@ -35,7 +35,7 @@ everyone else gets a "not found" page.
 | Role | Can do |
 | --- | --- |
 | Owner | Everything, including inviting people and deleting the trip |
-| Can edit | Change the plan, bookings and packing |
+| Can edit | Change the plan, bookings, packing and shared costs |
 | View only | See the trip |
 
 The owner makes an invite link for a role on the trip page and sends it
@@ -148,6 +148,9 @@ times back.
     one loses its last days (after a warning if they have a title or stops)
 - **Trip** has an owner (`User`), members with a role (`TripMember`) and invite
   links (`TripInvite`)
+- **Expense**: something one person paid for, with an `ExpenseShare` per person
+  it is split between. Amounts are whole numbers in the smallest unit, each
+  currency is settled on its own, and paying someone back is an expense too
 - **Trip** also stores the destination's latitude and longitude
 - **Activity**: time, title, location, notes, category and an optional map
   pin (latitude, longitude), belonging to a day

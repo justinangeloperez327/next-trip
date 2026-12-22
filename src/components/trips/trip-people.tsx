@@ -190,7 +190,7 @@ function InviteForm({
           value={role}
           onChange={(e) => setRole(e.target.value as TripRole)}
         >
-          <option value="EDITOR">Can edit the plan, bookings and packing</option>
+          <option value="EDITOR">Can edit the plan, lists and costs</option>
           <option value="VIEWER">Can view only</option>
         </select>
       </div>

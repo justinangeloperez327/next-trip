@@ -32,6 +32,50 @@ export async function tripPeople(tripId: string): Promise<TripPerson[]> {
   ];
 }
 
+export type TripCost = {
+  id: string;
+  title: string;
+  amount: number;
+  currency: string;
+  paidById: string;
+  sharedByIds: string[];
+  isPayment: boolean;
+};
+
+export type CostPerson = { id: string; name: string; onTrip: boolean };
+
+/** A trip's shared costs, newest first, and the people they can involve. */
+export async function tripCosts(
+  tripId: string,
+  people: TripPerson[]
+): Promise<{ costs: TripCost[]; people: CostPerson[] }> {
+  const user = { select: { id: true, name: true } } as const;
+  const expenses = await prisma.expense.findMany({
+    where: { tripId },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    include: { paidBy: user, shares: { select: { user } } },
+  });
+  const everyone = new Map<string, CostPerson>(
+    people.map((p) => [p.id, { id: p.id, name: p.name, onTrip: true }])
+  );
+  // Someone who was removed from the trip can still owe or be owed.
+  for (const p of expenses.flatMap((e) => [e.paidBy, ...e.shares.map((s) => s.user)])) {
+    if (!everyone.has(p.id)) everyone.set(p.id, { ...p, onTrip: false });
+  }
+  return {
+    costs: expenses.map((e) => ({
+      id: e.id,
+      title: e.title,
+      amount: e.amount,
+      currency: e.currency,
+      paidById: e.paidById,
+      sharedByIds: e.shares.map((s) => s.user.id),
+      isPayment: e.isPayment,
+    })),
+    people: [...everyone.values()],
+  };
+}
+
 /** The person who owns trips without an owner, once they have signed in. */
 export async function siteOwner() {
   const email = authConfig()?.ownerEmail;

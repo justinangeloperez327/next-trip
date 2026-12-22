@@ -2,9 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, ListChecks, Map as MapIcon, MapPin, Sparkles } from "lucide-react";
+import { ArrowLeft, CalendarDays, ListChecks, Wallet, Map as MapIcon, MapPin, Sparkles } from "lucide-react";
 
 import { TripMap } from "@/components/map/trip-map";
+import { TripCosts } from "@/components/trips/trip-costs";
 import { DayCard } from "@/components/trips/day-card";
 import { DeleteTripButton } from "@/components/trips/delete-trip-button";
 import { DestinationGuide } from "@/components/trips/destination-guide";
@@ -30,7 +31,7 @@ import {
 } from "@/lib/dates";
 import { dayArea } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
-import { tripPeople } from "@/lib/people";
+import { tripCosts, tripPeople, type TripPerson } from "@/lib/people";
 import { prisma } from "@/lib/prisma";
 
 export async function generateMetadata({
@@ -101,6 +102,11 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
     id: d.id,
     label: `Day ${d.dayNumber} · ${formatDay(d.date)}`,
   }));
+
+  // Costs are between people, so they need accounts.
+  const viewerId = viewer.kind === "user" ? viewer.user.id : null;
+  const people = viewerId ? await tripPeople(trip.id) : [];
+  const shared = viewerId ? await tripCosts(trip.id, people) : null;
 
   const bookings = trip.items.filter((i) => i.list === "BOOKING");
   const packing = trip.items.filter((i) => i.list === "PACKING");
@@ -190,6 +196,20 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
         </section>
       ),
     },
+    ...(shared && viewerId
+      ? [
+          {
+            id: "costs",
+            label: "Costs",
+            marker: <Wallet className="size-3.5" aria-hidden />,
+            detail:
+              shared.costs.length === 0
+                ? "None yet"
+                : plural(shared.costs.filter((c) => !c.isPayment).length, "cost"),
+            panel: <TripCosts tripId={trip.id} viewerId={viewerId} {...shared} />,
+          },
+        ]
+      : []),
     {
       id: "places",
       label: "Places to visit",
@@ -249,8 +269,13 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
             </span>
           </div>
         </TripDetails>
-        {viewer.kind === "user" && (
-          <People tripId={trip.id} viewerId={viewer.user.id} isOwner={access === "owner"} />
+        {viewerId && (
+          <People
+            tripId={trip.id}
+            viewerId={viewerId}
+            people={people}
+            isOwner={access === "owner"}
+          />
         )}
       </div>
 
@@ -263,13 +288,14 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
 async function People({
   tripId,
   viewerId,
+  people,
   isOwner,
 }: {
   tripId: string;
   viewerId: string;
+  people: TripPerson[];
   isOwner: boolean;
 }) {
-  const people = await tripPeople(tripId);
   if (!isOwner) {
     // Email addresses are for the owner only.
     return (

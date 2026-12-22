@@ -28,6 +28,7 @@ model Trip {
   owner       User?        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   members     TripMember[]
   invites     TripInvite[]
+  expenses    Expense[]
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
 
@@ -126,20 +127,52 @@ model TripInvite {
   @@unique([tripId, role])
 }
 
+// Something one person paid for, split equally between the people in `shares`.
+model Expense {
+  id        String         @id @default(cuid())
+  tripId    String
+  trip      Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  title     String
+  // In the currency's smallest unit: tetri for GEL, yen for JPY.
+  amount    Int
+  currency  String
+  paidById  String
+  paidBy    User           @relation(fields: [paidById], references: [id], onDelete: Restrict)
+  shares    ExpenseShare[]
+  // Someone paying another person back, rather than a cost of the trip.
+  isPayment Boolean        @default(false)
+  createdAt DateTime       @default(now())
+
+  @@index([tripId, createdAt])
+  @@index([paidById])
+}
+
+model ExpenseShare {
+  expenseId String
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([expenseId, userId])
+  @@index([userId])
+}
+
 // ---------- Sign-in, in the shape Better Auth expects ----------
 
 model User {
-  id            String       @id
+  id            String         @id
   name          String
-  email         String       @unique
-  emailVerified Boolean      @default(false)
+  email         String         @unique
+  emailVerified Boolean        @default(false)
   image         String?
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @default(now()) @updatedAt
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
   sessions      Session[]
   accounts      Account[]
   trips         Trip[]
   memberships   TripMember[]
+  expensesPaid  Expense[]
+  expenseShares ExpenseShare[]
 }
 
 model Session {
