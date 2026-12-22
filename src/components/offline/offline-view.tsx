@@ -180,6 +180,7 @@ function SavedTrip({ trip, viewerId }: { trip: OfflineTrip; viewerId?: string })
     },
     ...trip.days.map((day) => ({
       id: `day-${day.dayNumber}`,
+      isDay: true,
       label: `Day ${day.dayNumber}`,
       marker: (
         <span

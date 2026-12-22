@@ -153,6 +153,7 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
     },
     ...trip.days.map((day) => ({
       id: `day-${day.dayNumber}`,
+      isDay: true,
       label: `Day ${day.dayNumber}`,
       // Matches this day's pins on the trip map.
       marker: (
