@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { TripItem } from "@/generated/prisma/client";
 import type { TripItemList } from "@/generated/prisma/enums";
+import { SAVE_FAILED, trySave } from "@/lib/save";
 import { FieldError } from "./field-error";
 import { useSaveForm } from "./use-save-form";
 
@@ -78,11 +79,7 @@ export function TripChecklist({
     setError(null);
     startTransition(async () => {
       if (change) update(change);
-      try {
-        setError(await save());
-      } catch {
-        setError("Couldn't save. Check your connection and try again.");
-      }
+      setError(await trySave(save, SAVE_FAILED));
     });
   }
 
@@ -183,10 +180,18 @@ export function TripChecklist({
                 size="sm"
                 onClick={() => {
                   const { id, title, details, done, position } = removed;
-                  setRemoved(null);
-                  run(null, () =>
-                    restoreTripItem(tripId, { id, list, title, details, done, position })
-                  );
+                  run(null, async () => {
+                    const err = await restoreTripItem(tripId, {
+                      id,
+                      list,
+                      title,
+                      details,
+                      done,
+                      position,
+                    });
+                    setRemoved(null);
+                    return err;
+                  });
                 }}
               >
                 <Undo2 aria-hidden />
