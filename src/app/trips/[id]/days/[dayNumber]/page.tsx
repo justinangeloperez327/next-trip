@@ -70,7 +70,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-2">
         <Button asChild variant="ghost" size="sm" className="-ml-3">
-          <Link href={`/trips/${trip.id}`}>
+          <Link href={`/trips/${trip.id}#day-${dayNumber}`}>
             <ArrowLeft aria-hidden />
             {trip.title}
           </Link>

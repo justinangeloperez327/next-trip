@@ -2,11 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, MapPin } from "lucide-react";
+import { ArrowLeft, CalendarDays, ListChecks, MapPin, Sparkles } from "lucide-react";
 
 import { TripMap } from "@/components/map/trip-map";
 import { DayCard } from "@/components/trips/day-card";
-import { DayStrip } from "@/components/trips/day-strip";
 import { DeleteTripButton } from "@/components/trips/delete-trip-button";
 import { DestinationGuide } from "@/components/trips/destination-guide";
 import { Suggestions } from "@/components/trips/suggestions";
@@ -14,6 +13,7 @@ import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TodayLink } from "@/components/trips/today-link";
 import { TripChecklist } from "@/components/trips/trip-checklist";
 import { TripDetails } from "@/components/trips/trip-details";
+import { TripTabs, type TripTab } from "@/components/trips/trip-tabs";
 import { Button } from "@/components/ui/button";
 import { dayColor } from "@/lib/day-colors";
 import { daysBetweenInclusive, formatDay, formatRange, toDateInput } from "@/lib/dates";
@@ -87,6 +87,84 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
   const bookings = trip.items.filter((i) => i.list === "BOOKING");
   const packing = trip.items.filter((i) => i.list === "PACKING");
 
+  const tabs: TripTab[] = [
+    ...trip.days.map((day) => ({
+      id: `day-${day.dayNumber}`,
+      label: `Day ${day.dayNumber}`,
+      // Matches this day's pins on the trip map.
+      marker: (
+        <span
+          className="size-2 rounded-full in-aria-selected:ring-2 in-aria-selected:ring-white"
+          style={{ backgroundColor: dayColor(day.dayNumber) }}
+          aria-hidden
+        />
+      ),
+      badge: day.activities.length === 0 ? "empty" : String(day.activities.length),
+      detail: day.title ?? "Untitled",
+      panel: (
+        <DayCard
+          tripId={trip.id}
+          day={day}
+          days={dayOptions}
+          near={dayArea(trip.days, day.dayNumber, center)}
+        />
+      ),
+    })),
+    {
+      id: "bookings",
+      label: "Bookings",
+      marker: <ListChecks className="size-3.5" aria-hidden />,
+      detail:
+        bookings.length === 0
+          ? "None yet"
+          : `${bookings.filter((i) => i.done).length} of ${bookings.length} booked`,
+      panel: (
+        <section className="space-y-4" aria-labelledby="bookings-heading">
+          <div>
+            <h2 id="bookings-heading" className="text-ink text-2xl font-bold tracking-tight">
+              Before you go
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Anyone with the link can see this page, so leave out booking references and passport
+              numbers.
+            </p>
+          </div>
+          <div className="grid items-start gap-4 md:grid-cols-2">
+            <TripChecklist tripId={trip.id} list="BOOKING" items={bookings} />
+            <TripChecklist tripId={trip.id} list="PACKING" items={packing} />
+          </div>
+        </section>
+      ),
+    },
+    {
+      id: "places",
+      label: "Places to visit",
+      marker: <Sparkles className="size-3.5 text-[#B66A0C] in-aria-selected:text-ink" aria-hidden />,
+      tone: "sun",
+      panel: (
+        <section className="space-y-4" aria-labelledby="suggestions-heading">
+          <div>
+            <h2 id="suggestions-heading" className="text-ink text-2xl font-bold tracking-tight">
+              Places to visit
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Popular spots near {trip.destination}. Add one to a day and it shows up on that
+              day&apos;s map.
+            </p>
+          </div>
+          <Suspense fallback={<SuggestionsSkeleton />}>
+            <Suggestions
+              tripId={trip.id}
+              center={center}
+              destination={trip.destination}
+              days={dayOptions}
+            />
+          </Suspense>
+        </section>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-8">
       <TodayLink
@@ -142,70 +220,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
         </Suspense>
       </div>
 
-      <DayStrip
-        bookings={{
-          anchor: "bookings",
-          done: bookings.filter((i) => i.done).length,
-          total: bookings.length,
-        }}
-        placesAnchor="places"
-        items={trip.days.map((d) => ({
-          anchor: `day-${d.dayNumber}`,
-          label: `Day ${d.dayNumber}`,
-          title: d.title,
-          count: d.activities.length,
-          color: dayColor(d.dayNumber),
-        }))}
-      />
-
-      <ol className="-mt-4 space-y-6">
-        {trip.days.map((day) => (
-          <li key={day.id} id={`day-${day.dayNumber}`} className="scroll-mt-24">
-            <DayCard
-              tripId={trip.id}
-              day={day}
-              days={dayOptions}
-              near={dayArea(trip.days, day.dayNumber, center)}
-            />
-          </li>
-        ))}
-      </ol>
-
-      <section id="bookings" className="scroll-mt-24 space-y-4" aria-labelledby="bookings-heading">
-        <div>
-          <h2 id="bookings-heading" className="text-ink text-2xl font-bold tracking-tight">
-            Before you go
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            Anyone with the link can see this page, so leave out booking references and passport
-            numbers.
-          </p>
-        </div>
-        <div className="grid items-start gap-4 md:grid-cols-2">
-          <TripChecklist tripId={trip.id} list="BOOKING" items={bookings} />
-          <TripChecklist tripId={trip.id} list="PACKING" items={packing} />
-        </div>
-      </section>
-
-      <section id="places" className="scroll-mt-24 space-y-4" aria-labelledby="suggestions-heading">
-        <div>
-          <h2 id="suggestions-heading" className="text-ink text-2xl font-bold tracking-tight">
-            Places to visit
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            Popular spots near {trip.destination}. Add one to a day and it shows up on that
-            day&apos;s map.
-          </p>
-        </div>
-        <Suspense fallback={<SuggestionsSkeleton />}>
-          <Suggestions
-            tripId={trip.id}
-            center={center}
-            destination={trip.destination}
-            days={dayOptions}
-          />
-        </Suspense>
-      </section>
+      <TripTabs tabs={tabs} />
     </div>
   );
 }
