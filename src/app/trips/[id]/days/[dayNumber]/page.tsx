@@ -16,6 +16,7 @@ import { geocodeDestination } from "@/lib/geo/geocode";
 import { formatDistance, formatDuration, getRoute } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
 import { prisma } from "@/lib/prisma";
+import { canReorder } from "@/lib/stop-order";
 
 type Props = PageProps<"/trips/[id]/days/[dayNumber]">;
 
@@ -157,7 +158,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
         tripId={trip.id}
         dayId={day.id}
         mode={mode}
-        disabled={stops.length < 3}
+        disabled={!canReorder(day.activities)}
       />
 
       <section className="space-y-3" aria-labelledby="stops-heading">

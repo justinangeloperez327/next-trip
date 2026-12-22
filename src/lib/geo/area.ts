@@ -27,7 +27,7 @@ export function dayArea(
 }
 
 /** Straight-line distance in metres. */
-function distance(a: LatLng, b: LatLng): number {
+export function distance(a: LatLng, b: LatLng): number {
   const rad = Math.PI / 180;
   const h =
     Math.sin(((b.lat - a.lat) * rad) / 2) ** 2 +

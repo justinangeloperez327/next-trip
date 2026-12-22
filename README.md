@@ -40,7 +40,7 @@ get started; the two free keys make suggestions and routing better.
 | Destination centre | When a trip is created | Nominatim | Photon |
 | Directions to a stop | Day page | Opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) by link, no key | none |
 | Route, distance, time | Day page (`/trips/:id/days/:n`) | [OpenRouteService](https://openrouteservice.org) (key) | [OSRM](https://project-osrm.org) |
-| Best stop order | Day page, "Reorder stops" | OpenRouteService optimization | OSRM trip |
+| Best stop order | Day page, "Reorder stops" | Travel times from OpenRouteService | OSRM, then straight lines |
 | Map | Trip and day pages | Leaflet + OSM tiles | none |
 
 ### Environment variables
@@ -76,9 +76,12 @@ driving when two stops in a row are more than 3 km apart, otherwise walking.
 
 ### Stop order and times
 
-"Reorder stops" keeps the first stop first and orders the rest for the
-shortest route. The itinerary still sorts by time first, so stops with a set
-time keep their time order; only untimed stops move.
+"Reorder stops" shortens the travel between stops. Meals, transport, hotels
+and stops without a map pin keep their set times. The sights and activities
+between two of those trade places, inside the same stretch of time and with the
+same gaps. Stops with no time are ordered after the timed ones. If nothing
+comes before a group, its first stop stays first. "Undo" puts the old order and
+times back.
 
 ## Scripts
 

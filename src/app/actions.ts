@@ -8,9 +8,10 @@ import { ActivityCategory, TripItemList } from "@/generated/prisma/enums";
 import { defaultMinutes } from "@/lib/categories";
 import { addDays, daysBetweenInclusive, parseDateInput, toDateInput } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
-import { optimizeStopOrder } from "@/lib/geo/routing";
+import { travelTimes } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
 import { prisma } from "@/lib/prisma";
+import { canReorder, planOrder } from "@/lib/stop-order";
 
 const MAX_TRIP_DAYS = 60;
 
@@ -28,6 +29,8 @@ export type FormState = {
   message?: string;
   /** Set when saving would delete planned days, so the form can ask first. */
   removal?: TripDayRemoval;
+  /** Set when a day was reordered: how it was before. */
+  undo?: StopSlot[];
 };
 
 export type TripDayRemoval = {
@@ -400,9 +403,11 @@ export async function addSuggestion(
   return { ...result, message: day ? `Added to day ${day.dayNumber}` : "Added" };
 }
 
+export type StopSlot = { id: string; time: string | null; position: number };
+
 /**
- * Reorders a day's mapped stops into the shortest route, keeping the first
- * stop first. Uses OpenRouteService optimization, OSRM trip as the fallback.
+ * Puts a day's stops in the shortest order. Meals, transport, hotels and stops
+ * with no pin keep their times. The stops between them trade places and times.
  */
 export async function optimizeDay(
   tripId: string,
@@ -415,37 +420,65 @@ export async function optimizeDay(
   });
   if (!day) return { error: "That day no longer exists. Reload the page." };
 
-  const mapped = day.activities.filter((a) => a.latitude != null && a.longitude != null);
-  if (mapped.length < 3) return { error: "Add at least three stops with a map pin to reorder them." };
+  const stops = day.activities;
+  if (!canReorder(stops)) return { error: "This day has no stops that can trade places." };
 
-  let order: number[];
-  try {
-    order = await optimizeStopOrder(
-      mapped.map((a) => ({ lat: a.latitude!, lng: a.longitude! })),
-      mode
-    );
-  } catch (err) {
-    console.warn("[optimizeDay]", (err as Error).message);
-    return { error: "Route services are busy right now. Try again in a minute." };
+  const pinned = stops.filter((a) => a.latitude != null && a.longitude != null);
+  const { seconds, byRoad } = await travelTimes(
+    pinned.map((a) => ({ lat: a.latitude!, lng: a.longitude! })),
+    mode
+  );
+  const index = new Map(pinned.map((a, i) => [a.id, i]));
+  const plan = planOrder(stops, (from, to) => seconds[index.get(from)!][index.get(to)!]);
+
+  const by = byRoad ? "" : " Route times weren't available, so this used straight-line distances.";
+  if (plan.every((p, i) => p.id === stops[i].id)) {
+    return { message: `These stops are already in the shortest order.${by}` };
   }
 
-  // Mapped stops take the optimized order; unmapped ones keep their place at the end.
-  const unmapped = day.activities.filter((a) => a.latitude == null || a.longitude == null);
-  const ordered = [...order.map((i) => mapped[i]), ...unmapped];
   await prisma.$transaction(
-    ordered.map((a, position) =>
-      prisma.activity.update({ where: { id: a.id }, data: { position } })
+    plan.map(({ id, time }, position) =>
+      prisma.activity.update({ where: { id }, data: { time, position } })
     )
   );
 
   revalidateTrip(tripId);
-  const timed = day.activities.some((a) => a.time);
   return {
     savedAt: Date.now(),
-    message: timed
-      ? "Stops reordered. Stops with a set time still sort by time."
-      : "Stops reordered for the shortest route.",
+    message: `Stops reordered.${stops.some((a) => a.time) ? " Check the new times against opening hours." : ""}${by}`,
+    undo: stops.map(({ id, time, position }) => ({ id, time, position })),
   };
+}
+
+const slotsSchema = z
+  .array(
+    z.object({
+      id: z.string().min(1).max(100),
+      time: z.string().regex(/^\d{2}:\d{2}$/).nullable(),
+      position: z.number().int(),
+    })
+  )
+  .max(200);
+
+/** Puts back the times and order a day had before it was reordered. */
+export async function undoOptimizeDay(
+  tripId: string,
+  dayId: string,
+  slots: StopSlot[]
+): Promise<FormState> {
+  const parsed = slotsSchema.safeParse(slots);
+  if (!parsed.success) return { error: "Couldn't put the old order back." };
+  await prisma.$transaction(
+    parsed.data.map(({ id, time, position }) =>
+      // Skips any stop that has since been removed or moved to another day.
+      prisma.activity.updateMany({
+        where: { id, dayId, day: { tripId } },
+        data: { time, position },
+      })
+    )
+  );
+  revalidateTrip(tripId);
+  return { savedAt: Date.now(), message: "The old order and times are back." };
 }
 
 // ---------- Bookings and packing list ----------
