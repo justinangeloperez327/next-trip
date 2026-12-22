@@ -21,6 +21,7 @@ model Trip {
   latitude    Float?
   longitude   Float?
   days        Day[]
+  items       TripItem[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -66,4 +67,24 @@ model Activity {
   createdAt DateTime         @default(now())
 
   @@index([dayId, position])
+}
+
+enum TripItemList {
+  BOOKING
+  PACKING
+}
+
+// A thing to book or pack before the trip, ticked off when done.
+model TripItem {
+  id        String       @id @default(cuid())
+  tripId    String
+  trip      Trip         @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  list      TripItemList
+  title     String
+  details   String?
+  done      Boolean      @default(false)
+  position  Int          @default(0)
+  createdAt DateTime     @default(now())
+
+  @@index([tripId, list, position])
 }

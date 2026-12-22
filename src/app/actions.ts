@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
-import { ActivityCategory } from "@/generated/prisma/enums";
+import { ActivityCategory, TripItemList } from "@/generated/prisma/enums";
 import { defaultMinutes } from "@/lib/categories";
 import { addDays, daysBetweenInclusive, parseDateInput } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
@@ -99,6 +99,17 @@ export async function createTrip(
   redirect(`/trips/${trip.id}`);
 }
 
+/** Changes a trip's name and notes. */
+export async function updateTrip(tripId: string, formData: FormData): Promise<FormState> {
+  const parsed = tripSchema.pick({ title: true, notes: true }).safeParse(formValues(formData));
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  const { count } = await prisma.trip.updateMany({ where: { id: tripId }, data: parsed.data });
+  if (count === 0) return { error: "That trip no longer exists. Reload the page." };
+  revalidatePath("/");
+  revalidateTrip(tripId);
+  return { savedAt: Date.now() };
+}
+
 export async function deleteTrip(tripId: string) {
   await prisma.trip.delete({ where: { id: tripId } });
   revalidatePath("/");
@@ -142,6 +153,16 @@ function durationField() {
     );
 }
 
+/** Position that puts a stop at the end of a day. */
+async function nextPosition(dayId: string): Promise<number> {
+  const last = await prisma.activity.findFirst({
+    where: { dayId },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  return (last?.position ?? -1) + 1;
+}
+
 export async function addActivity(
   tripId: string,
   _prev: FormState,
@@ -160,23 +181,56 @@ export async function addActivity(
   const day = await prisma.day.findFirst({ where: { id: dayId, tripId } });
   if (!day) return { values, error: "That day no longer exists. Reload the page." };
 
-  const last = await prisma.activity.findFirst({
-    where: { dayId },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-
   await prisma.activity.create({
     data: {
       ...data,
       durationMinutes: data.durationMinutes ?? defaultMinutes(data.category),
       dayId,
-      position: (last?.position ?? -1) + 1,
+      position: await nextPosition(dayId),
     },
   });
 
   revalidateTrip(tripId);
   return { savedAt: Date.now() };
+}
+
+/** Saves changes to a stop, including moving it to another day of the trip. */
+export async function updateActivity(
+  tripId: string,
+  activityId: string,
+  formData: FormData
+): Promise<FormState> {
+  const parsed = activitySchema.safeParse(formValues(formData));
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+
+  const { dayId, ...data } = parsed.data;
+  if ((data.latitude === null) !== (data.longitude === null)) {
+    data.latitude = data.longitude = null;
+  }
+  const [activity, day] = await Promise.all([
+    prisma.activity.findFirst({
+      where: { id: activityId, day: { tripId } },
+      select: { dayId: true },
+    }),
+    prisma.day.findFirst({ where: { id: dayId, tripId }, select: { dayNumber: true } }),
+  ]);
+  if (!activity) return { error: "That stop no longer exists. Reload the page." };
+  if (!day) return { error: "That day no longer exists. Reload the page." };
+
+  const moved = activity.dayId !== dayId;
+  await prisma.activity.update({
+    where: { id: activityId },
+    data: {
+      ...data,
+      ...(moved && { dayId, position: await nextPosition(dayId) }),
+    },
+  });
+
+  revalidateTrip(tripId);
+  return {
+    savedAt: Date.now(),
+    message: moved ? `Moved \u201c${data.title}\u201d to day ${day.dayNumber}` : undefined,
+  };
 }
 
 /** Removes an activity and returns its id so the page can offer an undo. */
@@ -316,4 +370,96 @@ export async function optimizeDay(
       ? "Stops reordered. Stops with a set time still sort by time."
       : "Stops reordered for the shortest route.",
   };
+}
+
+// ---------- Bookings and packing list ----------
+
+const itemSchema = z.object({
+  title: z.string().trim().min(1, "Add a name.").max(200),
+  details: optionalText,
+});
+
+export async function addTripItem(
+  tripId: string,
+  list: TripItemList,
+  formData: FormData
+): Promise<FormState> {
+  const parsed = itemSchema
+    .extend({ list: z.enum(TripItemList) })
+    .safeParse({ ...formValues(formData), list });
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  const trip = await prisma.trip.findUnique({ where: { id: tripId }, select: { id: true } });
+  if (!trip) return { error: "That trip no longer exists. Reload the page." };
+  const last = await prisma.tripItem.findFirst({
+    where: { tripId, list: parsed.data.list },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  await prisma.tripItem.create({
+    data: { ...parsed.data, tripId, position: (last?.position ?? -1) + 1 },
+  });
+  revalidateTrip(tripId);
+  return { savedAt: Date.now() };
+}
+
+export async function updateTripItem(
+  tripId: string,
+  itemId: string,
+  formData: FormData
+): Promise<FormState> {
+  const parsed = itemSchema.safeParse(formValues(formData));
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  const { count } = await prisma.tripItem.updateMany({
+    where: { id: itemId, tripId },
+    data: parsed.data,
+  });
+  if (count === 0) return { error: "That item no longer exists. Reload the page." };
+  revalidateTrip(tripId);
+  return { savedAt: Date.now() };
+}
+
+/** Ticks an item on or off. Returns an error message, or null when saved. */
+export async function setTripItemDone(
+  tripId: string,
+  itemId: string,
+  done: boolean
+): Promise<string | null> {
+  const { count } = await prisma.tripItem.updateMany({
+    where: { id: itemId, tripId },
+    data: { done: done === true },
+  });
+  if (count === 0) return "That item no longer exists. Reload the page.";
+  revalidateTrip(tripId);
+  return null;
+}
+
+export async function deleteTripItem(tripId: string, itemId: string): Promise<void> {
+  await prisma.tripItem.deleteMany({ where: { id: itemId, tripId } });
+  revalidateTrip(tripId);
+}
+
+const restoreItemSchema = z.object({
+  id: z.string().min(1).max(100),
+  list: z.enum(TripItemList),
+  title: z.string().trim().min(1).max(200),
+  details: z.string().max(2000).nullable(),
+  done: z.boolean(),
+  position: z.number().int(),
+});
+
+/** Puts back an item removed a moment ago, in the same place. */
+export async function restoreTripItem(
+  tripId: string,
+  item: z.infer<typeof restoreItemSchema>
+): Promise<string | null> {
+  const parsed = restoreItemSchema.safeParse(item);
+  const trip = await prisma.trip.findUnique({ where: { id: tripId }, select: { id: true } });
+  if (!parsed.success || !trip) return "Couldn't put that item back.";
+  await prisma.tripItem.upsert({
+    where: { id: parsed.data.id },
+    update: {},
+    create: { ...parsed.data, tripId },
+  });
+  revalidateTrip(tripId);
+  return null;
 }

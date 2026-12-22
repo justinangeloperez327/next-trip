@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { formatDay } from "@/lib/dates";
+import type { DayOption } from "./activity-fields";
 import { ActivityList } from "./activity-list";
 import { AddActivityForm } from "./add-activity-form";
 import { DayTitleForm } from "./day-title-form";
@@ -22,13 +23,14 @@ type DayWithActivities = Day & { activities: Activity[] };
 export function DayCard({
   tripId,
   day,
+  days,
   near,
 }: {
   tripId: string;
   day: DayWithActivities;
+  days: DayOption[];
   near?: { lat: number; lng: number } | null;
 }) {
-  const pinned = day.activities.filter((a) => a.latitude != null).length;
   return (
     <Card className="border-l-ink border-l-4">
       <CardHeader>
@@ -42,7 +44,7 @@ export function DayCard({
           <Button asChild variant="ghost" size="sm" className="-my-1.5">
             <Link href={`/trips/${tripId}/days/${day.dayNumber}`}>
               <Route aria-hidden />
-              {pinned >= 2 ? "Map and route" : "Open day map"}
+              Map and route
             </Link>
           </Button>
         </div>
@@ -52,7 +54,7 @@ export function DayCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <TimeBreakdown activities={day.activities} />
-        <ActivityList tripId={tripId} activities={day.activities} />
+        <ActivityList tripId={tripId} activities={day.activities} days={days} near={near} />
         <Separator />
         <AddActivityForm tripId={tripId} dayId={day.id} near={near} />
       </CardContent>

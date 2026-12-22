@@ -5,14 +5,13 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, Car, ChevronLeft, ChevronRight, Footprints } from "lucide-react";
 
 import { TripMap } from "@/components/map/trip-map";
+import { ActivityList } from "@/components/trips/activity-list";
 import { AddActivityForm } from "@/components/trips/add-activity-form";
-import { CategoryBadge } from "@/components/trips/category-badge";
 import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
-import { StopIcon } from "@/components/trips/stop-icon";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { Button } from "@/components/ui/button";
-import { endTime, formatMinutes } from "@/lib/categories";
 import { formatDay } from "@/lib/dates";
+import { dayArea, defaultTravelMode } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { formatDistance, formatDuration, getRoute } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
@@ -38,13 +37,12 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
   const [{ id, dayNumber: raw }, query] = await Promise.all([params, searchParams]);
   const dayNumber = Number(raw);
   if (!Number.isInteger(dayNumber)) notFound();
-  const mode: TravelMode = query.mode === "drive" ? "drive" : "walk";
 
   const trip = await prisma.trip.findUnique({
     where: { id },
     include: {
       days: {
-        where: { dayNumber: { in: [dayNumber - 1, dayNumber, dayNumber + 1] } },
+        orderBy: { dayNumber: "asc" },
         include: { activities: { orderBy: [{ time: "asc" }, { position: "asc" }] } },
       },
     },
@@ -61,11 +59,11 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
 
   const stops = day.activities.filter((a) => a.latitude != null && a.longitude != null);
   const unmapped = day.activities.length - stops.length;
-  const route = await getRoute(
-    stops.map((a) => ({ lat: a.latitude!, lng: a.longitude! })),
-    mode
-  );
-  const stopNumber = new Map(stops.map((a, i) => [a.id, i + 1]));
+  const points = stops.map((a) => ({ lat: a.latitude!, lng: a.longitude! }));
+  const mode: TravelMode =
+    query.mode === "drive" || query.mode === "walk" ? query.mode : defaultTravelMode(points);
+  const route = await getRoute(points, mode);
+  const area = dayArea(trip.days, dayNumber, center);
   const base = `/trips/${trip.id}/days/${dayNumber}`;
 
   return (
@@ -79,15 +77,17 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
         </Button>
         <div className="flex gap-1">
           {prev && (
-            <Button asChild variant="ghost" size="icon-sm" aria-label={`Day ${prev.dayNumber}`}>
-              <Link href={`/trips/${trip.id}/days/${prev.dayNumber}?mode=${mode}`}>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/trips/${trip.id}/days/${prev.dayNumber}`}>
                 <ChevronLeft aria-hidden />
+                Day {prev.dayNumber}
               </Link>
             </Button>
           )}
           {next && (
-            <Button asChild variant="ghost" size="icon-sm" aria-label={`Day ${next.dayNumber}`}>
-              <Link href={`/trips/${trip.id}/days/${next.dayNumber}?mode=${mode}`}>
+            <Button asChild variant="ghost" size="sm">
+              <Link href={`/trips/${trip.id}/days/${next.dayNumber}`}>
+                Day {next.dayNumber}
                 <ChevronRight aria-hidden />
               </Link>
             </Button>
@@ -141,7 +141,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
       </div>
 
       <TripMap
-        center={center}
+        center={area}
         markers={stops.map((a, i) => ({
           lat: a.latitude!,
           lng: a.longitude!,
@@ -149,7 +149,7 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
           number: i + 1,
         }))}
         path={route?.path}
-        className="h-96 w-full overflow-hidden rounded-xl border"
+        className="h-64 w-full overflow-hidden rounded-xl border sm:h-96"
         ariaLabel={`Map of day ${day.dayNumber}`}
       />
 
@@ -164,61 +164,29 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
         <h2 id="stops-heading" className="font-medium">
           Stops
         </h2>
-        {day.activities.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            Nothing planned yet. Add a stop below, or pick one from Places to visit on the trip
-            page.
-          </p>
-        ) : (
-          <ol className="space-y-2">
-            {day.activities.map((a) => {
-              const n = stopNumber.get(a.id);
-              return (
-                <li key={a.id} className="bg-card flex items-start gap-3 rounded-lg border p-3">
-                  <div className="relative">
-                    <StopIcon activity={a} />
-                    <span
-                      className={`ring-card absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-[10px] font-bold ring-2 ${n ? "bg-ink text-white" : "bg-muted text-muted-foreground"}`}
-                      aria-label={n ? `Stop ${n}` : "Not on the map"}
-                    >
-                      {n ?? "–"}
-                    </span>
-                  </div>
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      {a.time && (
-                        <span className="text-ink text-sm font-semibold whitespace-nowrap tabular-nums">
-                          {a.time}
-                          {endTime(a.time, a.durationMinutes) && (
-                            <span className="text-muted-foreground font-normal">
-                              –{endTime(a.time, a.durationMinutes)}
-                            </span>
-                          )}
-                        </span>
-                      )}
-                      <span className="font-medium">{a.title}</span>
-                      <CategoryBadge category={a.category} />
-                    </div>
-                    {a.location && <p className="text-muted-foreground text-sm">{a.location}</p>}
-                  </div>
-                  {a.durationMinutes && (
-                    <span className="text-muted-foreground shrink-0 text-sm tabular-nums">
-                      {formatMinutes(a.durationMinutes)}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        )}
+        <ActivityList
+          tripId={trip.id}
+          activities={day.activities}
+          days={trip.days.map((d) => ({
+            id: d.id,
+            label: `Day ${d.dayNumber} · ${formatDay(d.date)}`,
+          }))}
+          near={area}
+          dayPage
+        />
         {unmapped > 0 && (
           <p className="text-muted-foreground text-sm">
-            {unmapped === 1 ? "1 stop has" : `${unmapped} stops have`} no map pin. Pick the
-            location from search when adding a stop to put it on the map.
+            {unmapped === 1 ? "1 stop has" : `${unmapped} stops have`} no map pin. Edit a
+            stop and pick its location from the search to put it on the map.
           </p>
         )}
-        <AddActivityForm tripId={trip.id} dayId={day.id} near={center} />
+        <AddActivityForm tripId={trip.id} dayId={day.id} near={area} />
       </section>
+
+      <nav aria-label="Other days" className="grid grid-cols-2 gap-3">
+        {prev && <DayLink tripId={trip.id} day={prev} direction="previous" />}
+        {next && <DayLink tripId={trip.id} day={next} direction="next" />}
+      </nav>
 
       <p className="text-muted-foreground text-xs">
         Routes by{" "}
@@ -230,5 +198,32 @@ async function DayView({ params, searchParams }: Pick<Props, "params" | "searchP
         using OpenStreetMap data.
       </p>
     </div>
+  );
+}
+
+function DayLink({
+  tripId,
+  day,
+  direction,
+}: {
+  tripId: string;
+  day: { dayNumber: number; title: string | null };
+  direction: "previous" | "next";
+}) {
+  const next = direction === "next";
+  return (
+    <Link
+      href={`/trips/${tripId}/days/${day.dayNumber}`}
+      className={`bg-card hover:border-ink/30 focus-visible:ring-ring/50 flex items-center gap-2 rounded-xl border p-3 outline-none focus-visible:ring-[3px] ${next ? "col-start-2 justify-end text-right" : ""}`}
+    >
+      {!next && <ChevronLeft className="size-4 shrink-0" aria-hidden />}
+      <span className="min-w-0">
+        <span className="text-ink block text-sm font-semibold">Day {day.dayNumber}</span>
+        {day.title && (
+          <span className="text-muted-foreground block truncate text-sm">{day.title}</span>
+        )}
+      </span>
+      {next && <ChevronRight className="size-4 shrink-0" aria-hidden />}
+    </Link>
   );
 }

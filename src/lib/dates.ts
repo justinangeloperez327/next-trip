@@ -9,6 +9,11 @@ export function parseDateInput(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/** "2027-01-25", the inverse of parseDateInput. */
+export function toDateInput(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
 export function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * DAY_MS);
 }

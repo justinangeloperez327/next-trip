@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Sparkles } from "lucide-react";
+import { ListChecks, Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -15,10 +15,20 @@ export type DayStripItem = {
 };
 
 /**
- * Sticky jump bar for the trip page: one chip per day plus "Places to visit".
+ * Sticky jump bar for the trip page: one chip per day, then "Bookings" and
+ * "Places to visit".
  * Highlights the section in view and keeps that chip scrolled into view.
  */
-export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; placesAnchor: string }) {
+export function DayStrip({
+  items,
+  bookings,
+  placesAnchor,
+}: {
+  items: DayStripItem[];
+  bookings: { anchor: string; done: number; total: number };
+  placesAnchor: string;
+}) {
+  const bookingsAnchor = bookings.anchor;
   const [active, setActive] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
   // While a jump scrolls the page, keep the clicked chip lit. Days near the
@@ -27,7 +37,7 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
   const jumping = useRef(false);
 
   useEffect(() => {
-    const ids = [...items.map((i) => i.anchor), placesAnchor];
+    const ids = [...items.map((i) => i.anchor), bookingsAnchor, placesAnchor];
     const sections = ids
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => el != null);
@@ -53,7 +63,7 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("scrollend", onScrollEnd);
     };
-  }, [items, placesAnchor]);
+  }, [items, bookingsAnchor, placesAnchor]);
 
   useEffect(() => {
     if (!active) return;
@@ -119,6 +129,28 @@ export function DayStrip({ items, placesAnchor }: { items: DayStripItem[]; place
             </a>
           </li>
         ))}
+        <li>
+          <a
+            href={`#${bookingsAnchor}`}
+            data-anchor={bookingsAnchor}
+            onClick={() => jumpTo(bookingsAnchor)}
+            aria-current={active === bookingsAnchor ? "location" : undefined}
+            className={cn(chip(active === bookingsAnchor), "h-full")}
+          >
+            <span className="flex items-center gap-1.5 font-semibold whitespace-nowrap">
+              <ListChecks className="size-3.5" aria-hidden />
+              Bookings
+            </span>
+            <span
+              className={cn(
+                "text-xs whitespace-nowrap",
+                active === bookingsAnchor ? "opacity-80" : "text-muted-foreground"
+              )}
+            >
+              {bookings.total === 0 ? "None yet" : `${bookings.done} of ${bookings.total} booked`}
+            </span>
+          </a>
+        </li>
         <li>
           <a
             href={`#${placesAnchor}`}

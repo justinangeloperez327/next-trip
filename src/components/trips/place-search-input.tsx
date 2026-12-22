@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Loader2, MapPin } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -32,14 +32,12 @@ export function PlaceSearchInput({
   const [active, setActive] = useState(-1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const skipNext = useRef(false);
+  // What the person typed. Stays null for a saved or picked place, so opening
+  // an edit form doesn't start a search.
+  const [query, setQuery] = useState<string | null>(null);
 
   useEffect(() => {
-    if (skipNext.current) {
-      skipNext.current = false;
-      return;
-    }
-    const q = text.trim();
+    const q = query?.trim() ?? "";
     if (q.length < 3) return;
     const controller = new AbortController();
     // Debounced: the free services ask clients not to send a request per keystroke.
@@ -67,10 +65,10 @@ export function PlaceSearchInput({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [text, near]);
+  }, [query, near]);
 
   function pick(place: PlaceResult) {
-    skipNext.current = true;
+    setQuery(null);
     setText(place.label);
     setCoords({ lat: String(place.lat), lng: String(place.lng) });
     setOpen(false);
@@ -95,6 +93,7 @@ export function PlaceSearchInput({
         placeholder="Search a place or type an address"
         onChange={(e) => {
           setText(e.target.value);
+          setQuery(e.target.value);
           setCoords({ lat: "", lng: "" });
         }}
         onFocus={() => results.length && setOpen(true)}
@@ -147,6 +146,11 @@ export function PlaceSearchInput({
             </li>
           ))}
         </ul>
+      )}
+      {defaultLat && !coords.lat && text.trim() !== "" && !showList && (
+        <p className="text-muted-foreground mt-1 text-xs">
+          Pick a place from the search to keep this stop on the map.
+        </p>
       )}
       {error && searchable && <p className="text-muted-foreground mt-1 text-xs">{error}</p>}
     </div>

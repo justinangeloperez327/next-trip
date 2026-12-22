@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { CalendarDays, MapPin, Plus } from "lucide-react";
 
+import { TodayLink } from "@/components/trips/today-link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { daysBetweenInclusive, formatRange } from "@/lib/dates";
+import { daysBetweenInclusive, formatRange, toDateInput } from "@/lib/dates";
 import { prisma } from "@/lib/prisma";
 
 export default function HomePage() {
@@ -44,7 +45,7 @@ async function TripList() {
     include: {
       days: {
         orderBy: { dayNumber: "asc" },
-        select: { dayNumber: true, _count: { select: { activities: true } } },
+        select: { dayNumber: true, date: true, title: true, _count: { select: { activities: true } } },
       },
     },
   });
@@ -64,33 +65,45 @@ async function TripList() {
   }
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2">
-      {trips.map((trip) => (
-        <li key={trip.id}>
-          <Link href={`/trips/${trip.id}`} className="block rounded-xl focus-visible:outline-2">
-            <Card className="hover:border-ink/30 gap-0 overflow-hidden pt-0 transition-colors hover:shadow-md">
-              <DayBar days={trip.days} />
-              <CardHeader className="pt-5">
-                <CardTitle className="text-ink text-lg font-bold">{trip.title}</CardTitle>
-                <CardDescription className="flex flex-col gap-1">
-                  <span className="flex items-center gap-1.5">
-                    <MapPin className="size-3.5" aria-hidden />
-                    {trip.destination}
-                  </span>
-                  <span className="flex items-center gap-1.5">
-                    <CalendarDays className="size-3.5" aria-hidden />
-                    {formatRange(trip.startDate, trip.endDate)}
-                  </span>
-                </CardDescription>
-                <Badge variant="secondary" className="mt-1">
-                  {daysBetweenInclusive(trip.startDate, trip.endDate)} days
-                </Badge>
-              </CardHeader>
-            </Card>
-          </Link>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-6">
+      <TodayLink
+        days={trips.flatMap((trip) =>
+          trip.days.map((d) => ({
+            tripId: trip.id,
+            dayNumber: d.dayNumber,
+            date: toDateInput(d.date),
+            title: d.title,
+          }))
+        )}
+      />
+      <ul className="grid gap-4 sm:grid-cols-2">
+        {trips.map((trip) => (
+          <li key={trip.id}>
+            <Link href={`/trips/${trip.id}`} className="block rounded-xl focus-visible:outline-2">
+              <Card className="hover:border-ink/30 gap-0 overflow-hidden pt-0 transition-colors hover:shadow-md">
+                <DayBar days={trip.days} />
+                <CardHeader className="pt-5">
+                  <CardTitle className="text-ink text-lg font-bold">{trip.title}</CardTitle>
+                  <CardDescription className="flex flex-col gap-1">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="size-3.5" aria-hidden />
+                      {trip.destination}
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <CalendarDays className="size-3.5" aria-hidden />
+                      {formatRange(trip.startDate, trip.endDate)}
+                    </span>
+                  </CardDescription>
+                  <Badge variant="secondary" className="mt-1">
+                    {daysBetweenInclusive(trip.startDate, trip.endDate)} days
+                  </Badge>
+                </CardHeader>
+              </Card>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

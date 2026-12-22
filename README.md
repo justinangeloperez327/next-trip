@@ -38,6 +38,7 @@ get started; the two free keys make suggestions and routing better.
 | Destination intro | Trip page, beside the map | [Wikivoyage](https://en.wikivoyage.org) | none |
 | Place search | Location field when adding a stop | [Photon](https://photon.komoot.io) | [Nominatim](https://nominatim.org) |
 | Destination centre | When a trip is created | Nominatim | Photon |
+| Directions to a stop | Day page | Opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) by link, no key | none |
 | Route, distance, time | Day page (`/trips/:id/days/:n`) | [OpenRouteService](https://openrouteservice.org) (key) | [OSRM](https://project-osrm.org) |
 | Best stop order | Day page, "Reorder stops" | OpenRouteService optimization | OSRM trip |
 | Map | Trip and day pages | Leaflet + OSM tiles | none |
@@ -66,6 +67,12 @@ On Vercel, add them under **Settings → Environment Variables**.
   a tile provider with `NEXT_PUBLIC_MAP_TILE_URL`.
 - The map always shows "© OpenStreetMap contributors", and the pages credit
   OpenTripMap, Wikipedia/Wikivoyage (CC BY-SA) and the routing service.
+
+### Days in different towns
+
+A day's map and place search centre on that day's own pins, then on the nearest
+day that has some, and only then on the trip's destination. The route starts as
+driving when two stops in a row are more than 3 km apart, otherwise walking.
 
 ### Stop order and times
 
@@ -101,3 +108,5 @@ time keep their time order; only untimed stops move.
 - **Trip** also stores the destination's latitude and longitude
 - **Activity**: time, title, location, notes, category and an optional map
   pin (latitude, longitude), belonging to a day
+- **TripItem**: a booking or packing item with details and a done tick,
+  belonging to a trip

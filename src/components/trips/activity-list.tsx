@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useOptimistic, useState, useTransition } from "react";
-import { Clock, MapPin, Timer, Trash2, Undo2 } from "lucide-react";
+import { Clock, MapPin, Navigation, Pencil, Timer, Trash2, Undo2 } from "lucide-react";
 
 import { deleteActivity, restoreActivity, setActivityDuration } from "@/app/actions";
 import type { Activity } from "@/generated/prisma/client";
@@ -12,7 +12,11 @@ import {
   formatMinutes,
   formatMinutesShort,
 } from "@/lib/categories";
+import { directionsUrl } from "@/lib/geo/directions";
+import type { LatLng } from "@/lib/geo/types";
+import type { DayOption } from "./activity-fields";
 import { CategoryBadge } from "./category-badge";
+import { EditActivityForm } from "./edit-activity-form";
 import { StopIcon } from "./stop-icon";
 
 const UNDO_MS = 8000;
@@ -20,9 +24,17 @@ const UNDO_MS = 8000;
 export function ActivityList({
   tripId,
   activities,
+  days,
+  near,
+  dayPage = false,
 }: {
   tripId: string;
   activities: Activity[];
+  /** Days a stop can move to. */
+  days: DayOption[];
+  near?: LatLng | null;
+  /** On the day page: numbers stops like the map's pins and adds directions. */
+  dayPage?: boolean;
 }) {
   const [visible, update] = useOptimistic(
     activities,
@@ -32,6 +44,8 @@ export function ActivityList({
         : list.map((a) => (a.id === change.id ? { ...a, durationMinutes: change.minutes } : a))
   );
   const [removed, setRemoved] = useState<Activity | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
 
@@ -40,6 +54,18 @@ export function ActivityList({
     const t = setTimeout(() => setRemoved(null), UNDO_MS);
     return () => clearTimeout(t);
   }, [removed]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), UNDO_MS);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  const pinNumbers = new Map(
+    visible
+      .filter((a) => a.latitude != null && a.longitude != null)
+      .map((a, i) => [a.id, i + 1])
+  );
 
   function remove(activity: Activity) {
     setError(null);
@@ -76,13 +102,41 @@ export function ActivityList({
       ) : (
         <ul className="space-y-3">
           {visible.map((activity) => {
+            if (editing === activity.id) {
+              return (
+                <li key={activity.id} className="bg-card border-ink/40 flex rounded-lg border p-3">
+                  <EditActivityForm
+                    tripId={tripId}
+                    activity={activity}
+                    days={days}
+                    near={near}
+                    onClose={(message) => {
+                      setEditing(null);
+                      setNotice(message ?? null);
+                    }}
+                  />
+                </li>
+              );
+            }
             const until = endTime(activity.time, activity.durationMinutes);
+            const pin = pinNumbers.get(activity.id);
+            const directions = dayPage && directionsUrl(activity);
             return (
             <li
               key={activity.id}
               className="bg-card hover:border-ink/25 flex items-start gap-3 rounded-lg border p-3 transition-colors"
             >
-              <StopIcon activity={activity} className="max-sm:size-8" />
+              <div className="relative">
+                <StopIcon activity={activity} className="max-sm:size-8" />
+                {dayPage && (
+                  <span
+                    className={`ring-card absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full text-[10px] font-bold ring-2 ${pin ? "bg-ink text-white" : "bg-muted text-muted-foreground"}`}
+                  >
+                    <span aria-hidden>{pin ?? "–"}</span>
+                    <span className="sr-only">{pin ? `Stop ${pin}` : "Not on the map"}</span>
+                  </span>
+                )}
+              </div>
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="-my-1 flex flex-wrap items-center gap-x-1">
                   {activity.time && (
@@ -115,17 +169,41 @@ export function ActivityList({
                 {activity.notes && (
                   <p className="text-sm whitespace-pre-line">{activity.notes}</p>
                 )}
+                {directions && (
+                  <Button asChild variant="outline" size="sm" className="mt-1">
+                    <a href={directions} target="_blank" rel="noreferrer">
+                      <Navigation aria-hidden />
+                      Directions
+                      <span className="sr-only">to {activity.title}, opens Google Maps</span>
+                    </a>
+                  </Button>
+                )}
               </div>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={`Remove ${activity.title}`}
-                title="Remove"
-                onClick={() => remove(activity)}
-              >
-                <Trash2 aria-hidden />
-              </Button>
+              <div className="flex shrink-0 max-sm:flex-col">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Edit ${activity.title}`}
+                  title="Edit"
+                  onClick={() => {
+                    setNotice(null);
+                    setEditing(activity.id);
+                  }}
+                >
+                  <Pencil aria-hidden />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Remove ${activity.title}`}
+                  title="Remove"
+                  onClick={() => remove(activity)}
+                >
+                  <Trash2 aria-hidden />
+                </Button>
+              </div>
             </li>
             );
           })}
@@ -141,6 +219,7 @@ export function ActivityList({
             </Button>
           </div>
         )}
+        {notice && <p className="text-muted-foreground text-sm">{notice}</p>}
         {error && <p className="text-destructive text-sm">{error}</p>}
       </div>
     </div>

@@ -11,9 +11,13 @@ import { DeleteTripButton } from "@/components/trips/delete-trip-button";
 import { DestinationGuide } from "@/components/trips/destination-guide";
 import { Suggestions } from "@/components/trips/suggestions";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
+import { TodayLink } from "@/components/trips/today-link";
+import { TripChecklist } from "@/components/trips/trip-checklist";
+import { TripDetails } from "@/components/trips/trip-details";
 import { Button } from "@/components/ui/button";
 import { dayColor } from "@/lib/day-colors";
-import { daysBetweenInclusive, formatDay, formatRange } from "@/lib/dates";
+import { daysBetweenInclusive, formatDay, formatRange, toDateInput } from "@/lib/dates";
+import { dayArea } from "@/lib/geo/area";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { prisma } from "@/lib/prisma";
 
@@ -49,6 +53,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
   const trip = await prisma.trip.findUnique({
     where: { id },
     include: {
+      items: { orderBy: [{ position: "asc" }, { createdAt: "asc" }] },
       days: {
         orderBy: { dayNumber: "asc" },
         include: { activities: { orderBy: [{ time: "asc" }, { position: "asc" }] } },
@@ -79,24 +84,33 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
     label: `Day ${d.dayNumber} · ${formatDay(d.date)}`,
   }));
 
+  const bookings = trip.items.filter((i) => i.list === "BOOKING");
+  const packing = trip.items.filter((i) => i.list === "PACKING");
+
   return (
     <div className="space-y-8">
+      <TodayLink
+        days={trip.days.map((d) => ({
+          tripId: trip.id,
+          dayNumber: d.dayNumber,
+          date: toDateInput(d.date),
+          title: d.title,
+        }))}
+      />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-2">
-          <h1 className="text-ink text-4xl font-bold tracking-tight">{trip.title}</h1>
-          <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <span className="flex items-center gap-1.5">
-              <MapPin className="size-4" aria-hidden />
-              {trip.destination}
-            </span>
-            <span className="flex items-center gap-1.5">
-              <CalendarDays className="size-4" aria-hidden />
-              {formatRange(trip.startDate, trip.endDate)} · {totalDays} days
-            </span>
-          </div>
-          {trip.notes && (
-            <p className="max-w-prose text-sm whitespace-pre-line">{trip.notes}</p>
-          )}
+        <div className="min-w-0 flex-1 space-y-2">
+          <TripDetails tripId={trip.id} title={trip.title} notes={trip.notes}>
+            <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span className="flex items-center gap-1.5">
+                <MapPin className="size-4" aria-hidden />
+                {trip.destination}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CalendarDays className="size-4" aria-hidden />
+                {formatRange(trip.startDate, trip.endDate)} · {totalDays} days
+              </span>
+            </div>
+          </TripDetails>
           <TimeBreakdown
             activities={trip.days.flatMap((d) => d.activities)}
             heading="Whole trip"
@@ -123,6 +137,11 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
       </div>
 
       <DayStrip
+        bookings={{
+          anchor: "bookings",
+          done: bookings.filter((i) => i.done).length,
+          total: bookings.length,
+        }}
         placesAnchor="places"
         items={trip.days.map((d) => ({
           anchor: `day-${d.dayNumber}`,
@@ -136,10 +155,31 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
       <ol className="-mt-4 space-y-6">
         {trip.days.map((day) => (
           <li key={day.id} id={`day-${day.dayNumber}`} className="scroll-mt-24">
-            <DayCard tripId={trip.id} day={day} near={center} />
+            <DayCard
+              tripId={trip.id}
+              day={day}
+              days={dayOptions}
+              near={dayArea(trip.days, day.dayNumber, center)}
+            />
           </li>
         ))}
       </ol>
+
+      <section id="bookings" className="scroll-mt-24 space-y-4" aria-labelledby="bookings-heading">
+        <div>
+          <h2 id="bookings-heading" className="text-ink text-2xl font-bold tracking-tight">
+            Before you go
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Anyone with the link can see this page, so leave out booking references and passport
+            numbers.
+          </p>
+        </div>
+        <div className="grid items-start gap-4 md:grid-cols-2">
+          <TripChecklist tripId={trip.id} list="BOOKING" items={bookings} />
+          <TripChecklist tripId={trip.id} list="PACKING" items={packing} />
+        </div>
+      </section>
 
       <section id="places" className="scroll-mt-24 space-y-4" aria-labelledby="suggestions-heading">
         <div>
