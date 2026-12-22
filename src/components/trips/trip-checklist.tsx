@@ -154,7 +154,8 @@ export function TripChecklist({
                       )}
                     </span>
                   </label>
-                  {people.length > 0 && (canEdit || item.assigneeId) && (
+                  {/* Nobody to share the list with until a second person joins. */}
+                  {((canEdit && people.length > 1) || item.assigneeId) && (
                     <Assignee
                       item={item}
                       people={people}
