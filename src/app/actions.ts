@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { ActivityCategory, TripItemList } from "@/generated/prisma/enums";
 import { defaultMinutes } from "@/lib/categories";
-import { addDays, daysBetweenInclusive, parseDateInput } from "@/lib/dates";
+import { addDays, daysBetweenInclusive, parseDateInput, toDateInput } from "@/lib/dates";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { optimizeStopOrder } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
@@ -26,6 +26,14 @@ export type FormState = {
   /** Set on success so forms can reset controlled fields. */
   savedAt?: number;
   message?: string;
+  /** Set when saving would delete planned days, so the form can ask first. */
+  removal?: TripDayRemoval;
+};
+
+export type TripDayRemoval = {
+  days: { dayNumber: number; title: string | null; stops: number }[];
+  /** Sent back as `confirmRemoval` to go ahead with exactly this removal. */
+  token: string;
 };
 
 function formValues(formData: FormData): Record<string, string> {
@@ -50,6 +58,24 @@ const tripSchema = z.object({
   notes: optionalText,
 });
 
+/** Checks a trip's date fields and works out how many days they cover. */
+function parseTripDates(input: { startDate: string; endDate: string }):
+  | { startDate: Date; endDate: Date; dayCount: number }
+  | { fieldErrors: NonNullable<FormState["fieldErrors"]> } {
+  const startDate = parseDateInput(input.startDate);
+  const endDate = parseDateInput(input.endDate);
+  if (!startDate) return { fieldErrors: { startDate: ["Use a valid date."] } };
+  if (!endDate) return { fieldErrors: { endDate: ["Use a valid date."] } };
+  if (endDate < startDate) {
+    return { fieldErrors: { endDate: ["End date must be on or after the start date."] } };
+  }
+  const dayCount = daysBetweenInclusive(startDate, endDate);
+  if (dayCount > MAX_TRIP_DAYS) {
+    return { fieldErrors: { endDate: [`Trips can be up to ${MAX_TRIP_DAYS} days.`] } };
+  }
+  return { startDate, endDate, dayCount };
+}
+
 export async function createTrip(
   _prev: FormState,
   formData: FormData
@@ -61,18 +87,9 @@ export async function createTrip(
   }
 
   const { title, destination, notes } = parsed.data;
-  const startDate = parseDateInput(parsed.data.startDate);
-  const endDate = parseDateInput(parsed.data.endDate);
-  if (!startDate || !endDate) {
-    return { values, fieldErrors: { startDate: ["Use a valid date."] } };
-  }
-  if (endDate < startDate) {
-    return { values, fieldErrors: { endDate: ["End date must be on or after the start date."] } };
-  }
-  const dayCount = daysBetweenInclusive(startDate, endDate);
-  if (dayCount > MAX_TRIP_DAYS) {
-    return { values, fieldErrors: { endDate: [`Trips can be up to ${MAX_TRIP_DAYS} days.`] } };
-  }
+  const dates = parseTripDates(parsed.data);
+  if ("fieldErrors" in dates) return { values, fieldErrors: dates.fieldErrors };
+  const { startDate, endDate, dayCount } = dates;
 
   // Best effort: a trip still saves when geocoding is down.
   const center = await geocodeDestination(destination);
@@ -99,15 +116,61 @@ export async function createTrip(
   redirect(`/trips/${trip.id}`);
 }
 
-/** Changes a trip's name and notes. */
+/**
+ * Changes a trip's name, dates and notes. Days keep their number, so a new
+ * start date moves every day and its stops along with it. A longer trip gets
+ * empty days at the end. A shorter one loses its last days, and asks first
+ * when any of them has a title or stops.
+ */
 export async function updateTrip(tripId: string, formData: FormData): Promise<FormState> {
-  const parsed = tripSchema.pick({ title: true, notes: true }).safeParse(formValues(formData));
+  const values = formValues(formData);
+  const parsed = tripSchema.omit({ destination: true }).safeParse(values);
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  const { count } = await prisma.trip.updateMany({ where: { id: tripId }, data: parsed.data });
-  if (count === 0) return { error: "That trip no longer exists. Reload the page." };
-  revalidatePath("/");
-  revalidateTrip(tripId);
-  return { savedAt: Date.now() };
+  const dates = parseTripDates(parsed.data);
+  if ("fieldErrors" in dates) return { fieldErrors: dates.fieldErrors };
+  const { startDate, endDate, dayCount } = dates;
+  const { title, notes } = parsed.data;
+
+  const result = await prisma.$transaction(async (tx): Promise<FormState> => {
+    // Lock the trip so two saves can't both add or remove days.
+    const locked = await tx.$queryRaw<unknown[]>`
+      SELECT "id" FROM "Trip" WHERE "id" = ${tripId} FOR UPDATE`;
+    if (locked.length === 0) return { error: "That trip no longer exists. Reload the page." };
+
+    const days = await tx.day.findMany({
+      where: { tripId },
+      orderBy: { dayNumber: "asc" },
+      select: { dayNumber: true, title: true, _count: { select: { activities: true } } },
+    });
+    const planned = days
+      .filter((d) => d.dayNumber > dayCount && (d.title || d._count.activities > 0))
+      .map((d) => ({ dayNumber: d.dayNumber, title: d.title, stops: d._count.activities }));
+    if (planned.length > 0) {
+      const token = planned.map((d) => `${d.dayNumber}:${d.stops}`).join(",");
+      if (values.confirmRemoval !== token) return { removal: { days: planned, token } };
+    }
+
+    await tx.trip.update({ where: { id: tripId }, data: { title, notes, startDate, endDate } });
+    await tx.day.deleteMany({ where: { tripId, dayNumber: { gt: dayCount } } });
+    await tx.$executeRaw`
+      UPDATE "Day" SET "date" = ${toDateInput(startDate)}::date + ("dayNumber" - 1)
+      WHERE "tripId" = ${tripId}`;
+    const existing = new Set(days.map((d) => d.dayNumber));
+    await tx.day.createMany({
+      data: Array.from({ length: dayCount }, (_, i) => ({
+        tripId,
+        dayNumber: i + 1,
+        date: addDays(startDate, i),
+      })).filter((d) => !existing.has(d.dayNumber)),
+    });
+    return { savedAt: Date.now() };
+  });
+
+  if (result.savedAt) {
+    revalidatePath("/");
+    revalidateTrip(tripId);
+  }
+  return result;
 }
 
 export async function deleteTrip(tripId: string) {

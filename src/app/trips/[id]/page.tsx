@@ -99,7 +99,13 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
       />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1 space-y-2">
-          <TripDetails tripId={trip.id} title={trip.title} notes={trip.notes}>
+          <TripDetails
+            tripId={trip.id}
+            title={trip.title}
+            notes={trip.notes}
+            startDate={toDateInput(trip.startDate)}
+            endDate={toDateInput(trip.endDate)}
+          >
             <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <span className="flex items-center gap-1.5">
                 <MapPin className="size-4" aria-hidden />
@@ -107,7 +113,7 @@ async function Itinerary({ params }: Pick<PageProps<"/trips/[id]">, "params">) {
               </span>
               <span className="flex items-center gap-1.5">
                 <CalendarDays className="size-4" aria-hidden />
-                {formatRange(trip.startDate, trip.endDate)} · {totalDays} days
+                {formatRange(trip.startDate, trip.endDate)} · {totalDays} {totalDays === 1 ? "day" : "days"}
               </span>
             </div>
           </TripDetails>

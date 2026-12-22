@@ -105,6 +105,9 @@ time keep their time order; only untimed stops move.
 
 - **Trip**: title, destination, start and end date, notes
 - **Day**: one per date in the trip, with an optional title
+  - Editing the trip's dates keeps day numbers: a new start date moves every
+    day and its stops, a longer trip gets empty days at the end, and a shorter
+    one loses its last days (after a warning if they have a title or stops)
 - **Trip** also stores the destination's latitude and longitude
 - **Activity**: time, title, location, notes, category and an optional map
   pin (latitude, longitude), belonging to a day

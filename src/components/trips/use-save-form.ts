@@ -18,7 +18,9 @@ export function useSaveForm(
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
-    const formData = new FormData(e.currentTarget);
+    // Include the pressed button, so a form can have more than one way to save.
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const formData = new FormData(e.currentTarget, submitter);
     startTransition(async () => {
       let result: FormState;
       try {
