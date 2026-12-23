@@ -10,11 +10,13 @@ import { AddActivityForm } from "@/components/trips/add-activity-form";
 import { OptimizeDayButton } from "@/components/trips/optimize-day-button";
 import { TimeBreakdown } from "@/components/trips/time-breakdown";
 import { TripAccessProvider } from "@/components/trips/trip-access";
+import { UnmappedStops } from "@/components/trips/unmapped-stops";
 import { Button } from "@/components/ui/button";
 import { requireTripPage, visibleTripTitle, type TripPageAccess } from "@/lib/access";
 import { formatDay } from "@/lib/dates";
 import { tripFeedback } from "@/lib/feedback";
 import { dayArea, defaultTravelMode } from "@/lib/geo/area";
+import { dayMap } from "@/lib/geo/day-map";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { formatDistance, formatDuration, getRoute } from "@/lib/geo/routing";
 import type { TravelMode } from "@/lib/geo/types";
@@ -88,9 +90,7 @@ async function DayPlan({
       ? { lat: trip.latitude, lng: trip.longitude }
       : await geocodeDestination(trip.destination);
 
-  const stops = day.activities.filter((a) => a.latitude != null && a.longitude != null);
-  const unmapped = day.activities.length - stops.length;
-  const points = stops.map((a) => ({ lat: a.latitude!, lng: a.longitude! }));
+  const { points, markers, line, unmapped } = dayMap(day);
   const mode: TravelMode =
     modeParam === "drive" || modeParam === "walk" ? modeParam : defaultTravelMode(points);
   const route = await getRoute(points, mode);
@@ -166,20 +166,16 @@ async function DayPlan({
               {" "}· about {formatDuration(route.durationSeconds)} {mode === "walk" ? "on foot" : "by car"}
             </span>
           </p>
-        ) : stops.length >= 2 ? (
-          <p className="text-muted-foreground text-sm">Route unavailable right now. Showing stops only.</p>
+        ) : points.length >= 2 ? (
+          <p className="text-muted-foreground text-sm">Route unavailable right now. Showing straight lines.</p>
         ) : null}
       </div>
 
       <TripMap
         center={area}
-        markers={stops.map((a, i) => ({
-          lat: a.latitude!,
-          lng: a.longitude!,
-          label: `${i + 1}. ${a.title}`,
-          number: i + 1,
-        }))}
-        path={route?.path}
+        markers={markers}
+        // Straight lines between the stops when the route is unavailable.
+        lines={[route ? { ...line, path: route.path } : line]}
         className="h-64 w-full overflow-hidden rounded-xl border sm:h-96"
         ariaLabel={`Map of day ${day.dayNumber}`}
       />
@@ -206,13 +202,7 @@ async function DayPlan({
           dayPage
           feedback={feedback}
         />
-        {unmapped > 0 && (
-          <p className="text-muted-foreground text-sm">
-            {unmapped === 1 ? "1 stop has" : `${unmapped} stops have`} no map pin.
-            {canEdit &&
-              " Edit a stop and pick its location from the search to put it on the map."}
-          </p>
-        )}
+        <UnmappedStops count={unmapped} canEdit={canEdit} />
         <AddActivityForm tripId={trip.id} dayId={day.id} near={area} />
       </section>
 

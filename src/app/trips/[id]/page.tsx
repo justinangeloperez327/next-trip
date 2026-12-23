@@ -17,6 +17,7 @@ import { TripBudgetFacts } from "@/components/trips/trip-budget-facts";
 import { TripChecklist } from "@/components/trips/trip-checklist";
 import { TripDetails } from "@/components/trips/trip-details";
 import { TripPeople, type InviteLink } from "@/components/trips/trip-people";
+import { UnmappedStops } from "@/components/trips/unmapped-stops";
 import { TripTabs, type TripTab } from "@/components/trips/trip-tabs";
 import { Button } from "@/components/ui/button";
 import { requireTripPage, visibleTripTitle, type TripPageAccess } from "@/lib/access";
@@ -32,6 +33,7 @@ import {
 } from "@/lib/dates";
 import { tripFeedback } from "@/lib/feedback";
 import { dayArea } from "@/lib/geo/area";
+import { dayMap } from "@/lib/geo/day-map";
 import { geocodeDestination } from "@/lib/geo/geocode";
 import { tripCosts, tripPeople, type TripPerson } from "@/lib/people";
 import { prisma } from "@/lib/prisma";
@@ -89,17 +91,7 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
       ? { lat: trip.latitude, lng: trip.longitude }
       : await geocodeDestination(trip.destination);
 
-  const markers = trip.days.flatMap((day) =>
-    day.activities
-      .filter((a) => a.latitude != null && a.longitude != null)
-      .map((a) => ({
-        lat: a.latitude!,
-        lng: a.longitude!,
-        label: `Day ${day.dayNumber}: ${a.title}`,
-        number: day.dayNumber,
-        color: dayColor(day.dayNumber),
-      }))
-  );
+  const wholeTrip = trip.days.map((day) => dayMap(day, { forTrip: true }));
   const dayOptions = trip.days.map((d) => ({
     id: d.id,
     label: `Day ${d.dayNumber} · ${formatDay(d.date)}`,
@@ -131,11 +123,13 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
             heading="Whole trip"
             className="max-w-xl"
           />
-          <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+          <div className="space-y-4">
             <TripMap
               center={center}
-              markers={markers}
-              ariaLabel={`Map of ${trip.destination}`}
+              markers={wholeTrip.flatMap((d) => d.markers)}
+              lines={wholeTrip.map((d) => d.line)}
+              className="h-80 w-full overflow-hidden rounded-xl border sm:h-[28rem]"
+              ariaLabel={`Map of every day in ${trip.destination}`}
             />
             <Suspense fallback={<div className="bg-muted h-72 animate-pulse rounded-xl" />}>
               <DestinationGuide destination={trip.destination} />
@@ -174,6 +168,7 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
           near={dayArea(trip.days, day.dayNumber, center)}
           canEdit={canEdit}
           feedback={feedback}
+          map={<DayMap day={day} canEdit={canEdit} />}
         />
       ),
     })),
@@ -305,6 +300,23 @@ async function TripPlan({ id, viewer, access }: { id: string } & TripPageAccess)
 
       {/* Overview comes first in the row, but the plan is what opens. */}
       <TripTabs tabs={tabs} defaultId="day-1" />
+    </div>
+  );
+}
+
+/** Only this day's stops. The Overview tab has every day's. */
+function DayMap({ day, canEdit }: { day: Parameters<typeof dayMap>[0]; canEdit: boolean }) {
+  const { markers, line, unmapped } = dayMap(day);
+  if (markers.length === 0) return null;
+  return (
+    <div className="space-y-2 print:hidden">
+      <TripMap
+        markers={markers}
+        lines={[line]}
+        className="h-56 w-full overflow-hidden rounded-xl border sm:h-80"
+        ariaLabel={`Map of day ${day.dayNumber}`}
+      />
+      <UnmappedStops count={unmapped} canEdit={canEdit} />
     </div>
   );
 }

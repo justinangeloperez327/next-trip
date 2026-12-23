@@ -90,13 +90,13 @@ get started; the two free keys make suggestions and routing better.
 | --- | --- | --- | --- |
 | Places to visit and eat | Trip page, "Places to visit" | [OpenTripMap](https://dev.opentripmap.org) (key) | [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API) |
 | Descriptions and photos | Suggestion cards | Wikipedia, Wikidata, [Wikimedia Commons](https://commons.wikimedia.org) | none |
-| Destination intro | Trip page, beside the map | [Wikivoyage](https://en.wikivoyage.org) | none |
+| Destination intro | Trip page, under the map | [Wikivoyage](https://en.wikivoyage.org) | none |
 | Place search | Location field when adding a stop | [Photon](https://photon.komoot.io) | [Nominatim](https://nominatim.org) |
 | Destination centre | When a trip is created | Nominatim | Photon |
 | Directions to a stop | Day page | Opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) by link, no key | none |
 | Route, distance, time | Day page (`/trips/:id/days/:n`) | [OpenRouteService](https://openrouteservice.org) (key) | [OSRM](https://project-osrm.org) |
 | Best stop order | Day page, "Reorder stops" | Travel times from OpenRouteService | OSRM, then straight lines |
-| Map | Trip and day pages | Leaflet + OSM tiles | none |
+| Map: each day's stops in its tab, every day in Overview | Trip and day pages | Leaflet + OSM tiles | none |
 
 ### Environment variables
 
@@ -128,6 +128,10 @@ On Vercel, add them under **Settings → Environment Variables**.
 A day's map and place search centre on that day's own pins, then on the nearest
 day that has some, and only then on the trip's destination. The route starts as
 driving when two stops in a row are more than 3 km apart, otherwise walking.
+
+Maps on the trip page join each day's stops with straight lines, so opening a trip
+doesn't ask the routing service for a route per day. The day page follows roads and
+paths, and uses straight lines when the service can't answer.
 
 ### Stop order and times
 

@@ -15,6 +15,12 @@ export type MapMarker = {
   color?: string;
 };
 
+export type MapLine = {
+  /** Points as [lat, lng] pairs, in visiting order. */
+  path: [number, number][];
+  color: string;
+};
+
 const TILE_URL =
   process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const ATTRIBUTION =
@@ -33,21 +39,20 @@ function escapeHtml(s: string) {
 export function TripMap({
   center,
   markers,
-  path,
-  pathColor = "#12324a",
+  lines = [],
   className,
   ariaLabel = "Map",
 }: {
   center?: { lat: number; lng: number } | null;
   markers: MapMarker[];
-  path?: [number, number][] | null;
-  pathColor?: string;
+  /** One for each day shown. */
+  lines?: MapLine[];
   className?: string;
   ariaLabel?: string;
 }) {
   const el = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
-  const key = JSON.stringify({ center, markers, path });
+  const key = JSON.stringify({ center, markers, lines });
 
   useEffect(() => {
     let cancelled = false;
@@ -62,11 +67,12 @@ export function TripMap({
       L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
 
       const bounds = L.latLngBounds([]);
-      if (path && path.length > 1) {
+      for (const { path, color } of lines) {
+        if (path.length < 2) continue;
         // A white casing under the line keeps it legible on busy tiles.
-        L.polyline(path, { color: "#fff", weight: 8, opacity: 0.9 }).addTo(map);
-        const line = L.polyline(path, { color: pathColor, weight: 4.5, opacity: 0.95 }).addTo(map);
-        bounds.extend(line.getBounds());
+        L.polyline(path, { color: "#fff", weight: 7, opacity: 0.9, interactive: false }).addTo(map);
+        const line = L.polyline(path, { color, weight: 4, opacity: 0.95, interactive: false });
+        bounds.extend(line.addTo(map).getBounds());
       }
       for (const m of markers) {
         const suggestion = m.tone === "suggestion";

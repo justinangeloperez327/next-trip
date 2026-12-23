@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Route } from "lucide-react";
 
@@ -28,6 +29,7 @@ export function DayCard({
   near,
   canEdit,
   feedback,
+  map,
   offline = false,
 }: {
   tripId: string;
@@ -36,6 +38,8 @@ export function DayCard({
   near?: { lat: number; lng: number } | null;
   canEdit: boolean;
   feedback?: Record<string, StopFeedback> | null;
+  /** The day's stops on a map, shown above the list. */
+  map?: ReactNode;
   /** Leaves out the link to the map, which needs a connection. */
   offline?: boolean;
 }) {
@@ -64,6 +68,7 @@ export function DayCard({
       </CardHeader>
       <CardContent className="space-y-4">
         <TimeBreakdown activities={day.activities} />
+        {map}
         <ActivityList
           tripId={tripId}
           activities={day.activities}
